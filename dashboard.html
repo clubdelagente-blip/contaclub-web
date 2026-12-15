@@ -236,6 +236,11 @@
     <!-- ---------- PEDIDOS ---------- -->
     <div id="contasub-pedido" style="display:none">
       <button class="btn btn--primario" id="conta-nuevo-pedido-btn" type="button" style="margin-bottom:20px;width:100%;justify-content:center">🧾 Nuevo pedido</button>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+        <span style="font-size:17px">🔊</span>
+        <input type="range" id="conta-pedido-volumen" min="0" max="100" step="5" style="flex:1;min-width:100px" aria-label="Volumen del aviso de pedido nuevo">
+        <button type="button" id="conta-pedido-volumen-probar" class="btn" style="padding:6px 12px;font-size:12.5px">🔈 Probar</button>
+      </div>
       <div class="card" style="margin-bottom:12px;padding-bottom:12px">
         <div class="card__head"><span class="card__title">Pedidos</span></div>
         <div id="conta-carta-pedidos-list" style="padding:4px 0"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></div>
@@ -639,7 +644,7 @@
   <!-- Reusa 100% de la lógica de Mi Contabilidad de El Club de la Gente,
        cargada cruzado -- cero código duplicado. Mismo ?v= que use
        Perfil.html en cada momento. -->
-  <script type="module" src="https://elclubdelagente.com/dashboard.js?v=301"></script>
+  <script type="module" src="https://elclubdelagente.com/dashboard.js?v=302"></script>
 
   <!-- Red de seguridad propia de esta página: dashboard.js bloquea el
        scroll del body mientras hay un modal abierto (bloquearScroll/
