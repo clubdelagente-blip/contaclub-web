@@ -53,7 +53,7 @@ select public.contaclub_pago_manual((pg_temp.neg(2)).id);
 select pg_temp.ok((pg_temp.neg(2)).contaclub_activo and (pg_temp.neg(2)).contaclub_pagado_hasta > public.contaclub_hoy(), 'admin registra transferencia y reactiva');
 update public.aliados set contaclub_plan_id = 'a0000000-0000-0000-0000-000000000003', contaclub_activo = false where id = (pg_temp.neg(1)).id;
 select public.contaclub_pago_manual((pg_temp.neg(1)).id); select public.contaclub_pago_manual((pg_temp.neg(1)).id);
-select pg_temp.ok((select array_agg(monto order by monto) from public.contaclub_pagos where negocio_id = (pg_temp.neg(1)).id) = array[50000,150000] and (pg_temp.neg(1)).contaclub_implementacion_pagada, 'la implementación se cobra una sola vez');
+select pg_temp.ok((select array_agg(monto order by monto) from public.contaclub_pagos where negocio_id = (pg_temp.neg(1)).id) = array[50000,50000], 'ya no se cobra implementación');
 insert into public.contaclub_cobros_mensuales (negocio_id) values ((pg_temp.neg(2)).id), ((pg_temp.neg(3)).id);
 select pg_temp.ok((select count(*) from public.contaclub_cobros_mensuales) = 1, 'sin doble cobro del plan fijo; el de % sigue');
 select pg_temp.ok(not has_table_privilege('authenticated', 'public.contaclub_pagos', 'insert'), 'el navegador no puede escribir pagos');

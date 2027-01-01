@@ -15,7 +15,7 @@ const ico = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const suma = (l) => l.reduce((s, x) => s + Number(x.monto || 0), 0);
 const mayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-const SECCIONES = { inicio: ["Inicio", ""], pedido: ["Pedidos", "Lo de hoy, por cobrar y por entregar"], carta: ["Carta", "Lo que ven tus clientes"], balance: ["Cuentas", "Cuánto entra, cuánto sale y cuánto te queda"], fidelizacion: ["Clientes", "Premia a quienes vuelven"], costos: ["Costos", "Cuánto te deja cada venta"], metricas: ["Visitas", "Quién entra a tu carta y cuándo"] };
+const SECCIONES = { inicio: ["Inicio", ""], pedido: ["Pedidos", "Lo de hoy, por cobrar y por entregar"], carta: ["Carta", "Lo que ven tus clientes"], balance: ["Cuentas", "Cuánto entra, cuánto sale y cuánto te queda"], fidelizacion: ["Clientes", "Premia a quienes vuelven"], costos: ["Costos", "Cuánto te deja cada venta"], inventario: ["Inventario", "Lo que tienes y lo que se está acabando"], caja: ["Caja", "Cuánto debe haber y cuánto hay"], equipo: ["Equipo", "Cada persona con su propio usuario"], metricas: ["Visitas", "Quién entra a tu carta y cuándo"] };
 const nav = $("#contasub-nav"), mas = $("#nav-mas");
 function cerrarMas() { nav.classList.remove("is-abierto"); mas.setAttribute("aria-expanded", "false"); }
 mas.onclick = (e) => { e.stopPropagation(); mas.setAttribute("aria-expanded", nav.classList.toggle("is-abierto")); };
@@ -46,19 +46,19 @@ const guiaDe = (v, tipo, publica) => [
 ].filter(Boolean);
 
 /* ---------- En espera: negocio elegido, pago sin aprobar ---------- */
-document.addEventListener("conta:espera", ({ detail: { negocio, publica, revisar } }) => {
+document.addEventListener("conta:espera", ({ detail: { negocio, publica, pruebaHasta, revisar } }) => {
   const tipo = tipoNegocio(negocio.carta_tipo_negocio), v = tipo.voz, pagado = !!negocio.contaclub_implementacion_comprobante_url;
   palabras(tipo);
   const logo = $("#contaclub-logo"); if (!$("img", logo)) logo.textContent = (negocio.nombre.trim()[0] || "").toUpperCase();
   $$("[data-contasub]", nav).forEach(b => { if (b.dataset.contasub !== "inicio") { b.disabled = true; b.title = "Se abre al activar tu cuenta"; } });
-  const linea = [["Negocio creado", "is-hecho"], pagado ? ["Comprobante recibido", "is-hecho"] : ["Pago", "is-ahora"], ["Revisión", pagado ? "is-ahora" : ""], ["Cuenta activa", ""]];
+  const linea = [[pruebaHasta ? "Prueba de 7 días" : "Negocio creado", "is-hecho"], pagado ? ["Comprobante recibido", "is-hecho"] : ["Pago", "is-ahora"], ["Revisión", pagado ? "is-ahora" : ""], ["Cuenta activa", ""]];
   $("#panel-titulo").textContent = `Hola, ${negocio.nombre}`; $("#panel-sub").textContent = "";
   $("#contasub-inicio").innerHTML = `<div class="ini">
-    <section class="ini-pago"><div><h2>${pagado ? "Estamos revisando tu pago" : "Falta tu pago para empezar"}</h2><p>${pagado ? "Apenas lo aprobemos, este panel se abre solo. Puedes cerrar y volver después." : "Paga desde tu banco y sube el comprobante. Con eso activamos tu cuenta."}</p>
-      <a class="btn ${pagado ? "" : "btn--primario"}" href="empezar.html#pago">${pagado ? "Ver mi pago" : "Pagar ahora"}</a></div>
+    <section class="ini-pago"><div><h2>${pagado ? "Estamos revisando tu pago" : pruebaHasta ? "Tu prueba terminó. ¿Seguimos?" : "Falta tu pago para empezar"}</h2><p>${pagado ? "Apenas lo aprobemos, este panel se abre solo. Puedes cerrar y volver después." : pruebaHasta ? "No se borró nada. Elige tu plan, paga desde tu banco y sigues donde quedaste." : "Paga desde tu banco y sube el comprobante. Con eso activamos tu cuenta."}</p>
+      <a class="btn ${pagado ? "" : "btn--primario"}" href="empezar.html#pago">${pagado ? "Ver mi pago" : pruebaHasta ? "Elegir mi plan" : "Pagar ahora"}</a></div>
       <ol>${linea.map(([t, c]) => `<li class="${c}"><i>${c === "is-hecho" ? CHULO : ""}</i>${t}</li>`).join("")}</ol></section>
-    <section class="ini-caja ini-pasos"><header><div><h2>Lo que sigue al activarse</h2><p>Te guiamos en cada paso. Ve alistando fotos y precios.</p></div></header>
-      <ol>${guiaDe(v, tipo, publica).map(([, t, s], i) => `<li><div><i>${i + 1}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span></div></li>`).join("")}</ol></section></div>`;
+    ${pruebaHasta ? `<section class="ini-caja"><header><h2>Mientras tanto</h2></header><p class="ini-nada">${publica ? `Tu ${v.carta.toLowerCase()} está en pausa: quien escanee el código verá un aviso. ` : ""}Tus ${esc(v.cosas)}, ventas, gastos y clientes siguen guardados.</p></section></div>` : `<section class="ini-caja ini-pasos"><header><div><h2>Lo que sigue al activarse</h2><p>Te guiamos en cada paso. Ve alistando fotos y precios.</p></div></header>
+      <ol>${guiaDe(v, tipo, publica).map(([, t, s], i) => `<li><div><i>${i + 1}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span></div></li>`).join("")}</ol></section></div>`}`;
   const ver = async () => { if (!document.hidden && await revisar()) { try { sessionStorage.setItem("cc_activada", "1"); } catch {} location.reload(); } };
   setInterval(ver, 15000); document.addEventListener("visibilitychange", ver);
 });

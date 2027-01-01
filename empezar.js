@@ -1,8 +1,9 @@
 /* ============================================================
-   ContaClub — asistente, en dos momentos con las mismas pantallas:
-   · Registro: plan y pago, y qué negocio es. De ahí se pasa al panel.
-   · Configurar: con la cuenta activa, desde el Inicio del panel se abren los
-     productos, el diseño, los cobros, las cuentas y el código QR.
+   ContaClub — asistente, en tres momentos con las mismas pantallas:
+   · Registro: solo qué negocio es. De ahí se pasa al panel, con 7 días gratis.
+   · Pago (#pago): elegir plan y pagar, durante la prueba o cuando termina.
+   · Configurar: desde el Inicio del panel se abren los productos, el diseño,
+     los cobros, las cuentas y el código QR.
 
    Cada paso se guarda en la base apenas se toca "Continuar", así que se puede
    cerrar y volver después: al entrar se abre el primer paso sin terminar.
@@ -13,6 +14,7 @@
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
 import { comprimirImagen } from 'https://elclubdelagente.com/imagen.js';
 import { TIPOS_NEGOCIO, tipoNegocio, esCostoDirecto } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
+import { total, cada, periodo, periodosHtml } from './precios.js?v=1';
 import './negocios.js?v=1';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -58,16 +60,20 @@ let gastosElegidos = null, ingresosElegidos = null;
 let cobro = null;                 // lo escrito en el paso de cobros, antes de guardar
 
 const tipo = () => tipoNegocio(tipoVisto || n.carta_tipo_negocio);
-const conCarta = () => !plan || plan.nivel !== 1; // el Básico no trae carta pública
-let registro = true;              // false: la cuenta ya está activa y se está configurando
-const pasos = () => registro ? [["pago", "Pago"], ["negocio", "Negocio"]] : [
+const conCarta = () => probando || !plan || plan.nivel !== 1; // el Básico no trae carta pública
+let momento = "registro";         // registro, pago o configurar
+let probando = false;             // en los 7 días gratis, sin haber pagado
+let meses = 1;                     // cada cuánto quiere pagar
+let debePagar = false;            // en prueba, con la prueba terminada o sin activar
+const diasPrueba = () => Math.round((Date.parse(n.contaclub_prueba_hasta) - Date.parse(new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }))) / 864e5);
+const pasos = () => momento === "registro" ? [["negocio", "Negocio"]] : momento === "pago" ? [["pago", "Pago"]] : [
   ["productos", tipo().familia === "servicio" ? "Servicios" : "Productos"],
   ...(conCarta() ? [["diseno", "Diseño"], ["cobros", "Cobros"]] : []), ["cuentas", "Cuentas"], ["listo", "Listo"],
 ];
 const vistos = () => { try { return JSON.parse(localStorage.getItem("cc_pasos_" + n.id)) || []; } catch { return []; } };
 const marcarVisto = (p) => { try { localStorage.setItem("cc_pasos_" + n.id, JSON.stringify([...new Set([...vistos(), p])])); } catch {} };
 const hecho = (p) => ({
-  pago: () => n.contaclub_activo || !!n.contaclub_implementacion_comprobante_url, negocio: () => !!n.carta_tipo_negocio, productos: () => productos.length > 0,
+  pago: () => !debePagar || !!n.contaclub_implementacion_comprobante_url, negocio: () => !!n.carta_tipo_negocio, productos: () => productos.length > 0,
   diseno: () => vistos().includes("diseno"), cobros: () => !!n.tienda_llave_pago || vistos().includes("cobros"), cuentas: () => vistos().includes("cuentas"), listo: () => false,
 }[p])();
 
@@ -79,9 +85,10 @@ async function cargar() {
   if (!data) { location.replace("login.html"); return; }
   n = data;
   const de = (tabla) => supabase.from(tabla).select("*").eq("negocio_id", n.id);
-  const [v, e, pl, cf, pr, me, cg, ci] = await Promise.all([
-    // Estas dos columnas salen de migraciones: si faltan, lo demás sigue.
+  const [v, pb, e, pl, cf, pr, me, cg, ci] = await Promise.all([
+    // Estas tres columnas salen de migraciones: si faltan, lo demás sigue.
     supabase.from("aliados").select("contaclub_pagado_hasta").eq("id", n.id).maybeSingle(),
+    supabase.from("aliados").select("contaclub_prueba_hasta, contaclub_meses").eq("id", n.id).maybeSingle(),
     supabase.from("aliados").select("carta_estilo").eq("id", n.id).maybeSingle(),
     supabase.from("contaclub_planes").select("*").eq("activo", true).order("orden"),
     supabase.from("contaclub_config").select("*").eq("id", true).maybeSingle(),
@@ -95,11 +102,18 @@ async function cargar() {
   plan = planes.find(p => p.id === n.contaclub_plan_id) || null;
   if (!plan && n.contaclub_plan_id) ({ data: plan } = await supabase.from("contaclub_planes").select("*").eq("id", n.contaclub_plan_id).maybeSingle());
 
-  registro = !(n.contaclub_activo && n.carta_tipo_negocio);
-  const pedido = location.hash.slice(1);
-  // Ya eligió su negocio: lo demás pasa en el panel. Solo vuelve acá a pagar.
-  if (registro && n.carta_tipo_negocio && pedido !== "pago") { location.replace("dashboard.html"); return; }
-  if (!registro) {
+  n.contaclub_pagado_hasta = v.data?.contaclub_pagado_hasta || null; n.contaclub_prueba_hasta = pb.data?.contaclub_prueba_hasta || null;
+  let guardado; try { guardado = localStorage.getItem("contaclub_meses"); } catch {}
+  meses = periodo(pb.data?.contaclub_meses > 1 ? pb.data.contaclub_meses : guardado);
+  const gratis = !!n.contaclub_prueba_hasta && !n.contaclub_pagado_hasta && !(plan && plan.mensualidad == null);
+  // Con el comprobante enviado hay 3 días más, igual que en la base.
+  probando = gratis && n.contaclub_activo && diasPrueba() + (n.contaclub_implementacion_comprobante_url ? 3 : 0) >= 0;
+  debePagar = gratis || n.contaclub_activo === false;
+  const pedido = location.hash.slice(1), abierta = n.contaclub_activo && (!gratis || probando);
+  momento = !n.carta_tipo_negocio ? "registro" : pedido === "pago" && debePagar ? "pago" : "configurar";
+  // Sin la cuenta abierta no hay nada que configurar: el panel dice qué sigue.
+  if (momento === "configurar" && !abierta) { location.replace("dashboard.html"); return; }
+  if (momento === "configurar") {
     // Las categorías con gastos anotados no se pueden quitar.
     const { data } = await supabase.from("negocio_gastos").select("categoria_id").eq("negocio_id", n.id);
     conGastos = new Set((data || []).map(g => g.categoria_id));
@@ -115,10 +129,10 @@ async function cargar() {
 
 // El pago lo aprobamos a mano: esto abre la cuenta sola, sin recargar.
 async function revisarActivacion() {
-  if (n.contaclub_activo) return;
-  const { data } = await supabase.from("aliados").select("contaclub_activo").eq("id", n.id).maybeSingle();
-  if (!data?.contaclub_activo || n.contaclub_activo) return;
-  n.contaclub_activo = true;
+  if (!debePagar) return;
+  const { data } = await supabase.from("aliados").select("contaclub_activo, contaclub_pagado_hasta").eq("id", n.id).maybeSingle();
+  if (!data?.contaclub_activo || !debePagar || (n.contaclub_prueba_hasta && !data.contaclub_pagado_hasta)) return;
+  Object.assign(n, data); debePagar = probando = false;
   // Solo se redibuja donde se ve el estado: en los demás pasos podría haber
   // algo a medio escribir.
   if (paso === "pago") pintar(); else pintarRiel();
@@ -156,6 +170,7 @@ function pintar(dir = 1) {
 }
 function pintarRiel() {
   const lista = pasos();
+  $("#riel").hidden = lista.length < 2;
   $("#riel").innerHTML = lista.map(([id, t]) => `<button type="button" data-ir="${id}" class="${hecho(id) ? "is-hecho" : ""}" aria-label="${t}${hecho(id) ? ", terminado" : ""}" ${id === paso ? 'aria-current="step"' : ""}>${t}</button>`).join("");
   $("#salir").textContent = n.carta_tipo_negocio ? "Mi panel" : "Salir";
 }
@@ -164,7 +179,7 @@ function pintarPie() {
   seguir.textContent = p.boton?.() ?? "Continuar";
   seguir.hidden = seguir.textContent === ""; seguir.disabled = false;
   const primero = paso === "pago";
-  atras.textContent = primero ? "Pagar después" : "Atrás";
+  atras.textContent = primero ? (probando ? "Seguir probando" : "Pagar después") : "Atrás";
   atras.hidden = primero ? hecho("pago") || !plan || cambiandoPlan : paso === pasos()[0][0];
   $("#pie").hidden = atras.hidden && seguir.hidden;
 }
@@ -203,8 +218,8 @@ seguir.onclick = () => ocupar(seguir, "Guardando…", async () => {
   if (await PANTALLAS[paso].guardar?.() === false) { pintarPie(); return; }
   avanzar();
 });
-// El registro termina en el panel: al elegir el negocio, o al volver a pagar.
-const avanzar = () => { if (registro && n.carta_tipo_negocio) location.href = "dashboard.html"; else ir(vecino(1)); };
+// El registro y el pago terminan en el panel.
+const avanzar = () => { if (momento !== "configurar") location.href = "dashboard.html"; else ir(vecino(1)); };
 atras.onclick = () => { if (ocupado) return; if (paso === "pago") avanzar(); else ir(vecino(-1)); };
 $("#riel").onclick = (e) => { const b = e.target.closest("[data-ir]"); if (b && !ocupado && b.dataset.ir !== paso) ir(b.dataset.ir); };
 $("#salir").onclick = async () => {
@@ -220,31 +235,33 @@ cuerpo.addEventListener("input", (e) => { if (e.target.matches("[data-plata]")) 
 
 const precioPlan = (p) => p.mensualidad != null ? `${COP(p.mensualidad)} al mes` : `${Number((p.porcentaje_volumen * 100).toFixed(2)).toLocaleString("es-CO")}% de tus ventas`;
 const resumenPlan = (p) => p.nivel === 1 ? "Cuentas, pedidos en mostrador y clientes frecuentes. No incluye carta con QR."
+  : p.nivel === 3 ? "Todo lo del Pro, más costos, inventario, cierre de caja, usuarios para tu equipo y reporte en Excel."
   : p.mensualidad != null ? "Todo lo del Básico, más tu carta con código QR y pedidos desde el celular."
-  : `Todo lo del Pro${p.minimo_mensual ? `, con un mínimo de ${COP(p.minimo_mensual)} al mes` : ""}. Si quieres, lo configuramos por ti${p.implementacion ? ` por ${COP(p.implementacion)}` : ""}.`;
-const montoPlan = () => Number(plan?.mensualidad || 0) + (n.contaclub_implementacion_pagada ? 0 : Number(plan?.implementacion || 0));
-const estadoHtml = () => n.contaclub_activo
+  : `Todo lo del Pro${p.minimo_mensual ? `, con un mínimo de ${COP(p.minimo_mensual)} al mes` : ""}.`;
+const fecha = (f) => new Date(f + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long" });
+// Lo que hay que saber antes de pagar: cuánto queda, o que nada se perdió.
+const bajadaPrueba = () => probando && diasPrueba() >= 0 ? `Tu prueba va hasta el ${fecha(n.contaclub_prueba_hasta)}. Si pagas antes, tu mes empieza ese día y no pierdes nada.`
+  : n.contaclub_prueba_hasta ? "Tus productos, ventas y cuentas siguen guardados. Al pagar sigues donde quedaste." : "";
+const estadoHtml = () => !debePagar
   ? `<div class="estado is-activa"><i></i><b>Tu cuenta está activa</b><span>Ya puedes recibir pedidos y registrar ventas.</span></div>`
-  : `<div class="estado"><i></i><b>Estamos revisando tu pago</b><span>Tu panel se abre completo apenas quede activa.</span></div>`;
+  : `<div class="estado"><i></i><b>Estamos revisando tu pago</b><span>${probando ? "Mientras tanto sigues usando todo." : "Tu panel se abre apenas lo aprobemos."}</span></div>`;
 
 const PANTALLAS = {
   /* ---------- Plan y pago ---------- */
   pago: {
     html() {
       if (!plan || cambiandoPlan) return `
-        <h1>Elige tu plan</h1><p class="bajada">Puedes cambiarlo más adelante.</p>
+        <h1>${n.contaclub_prueba_hasta && !probando ? "Tu prueba terminó. ¿Seguimos?" : "Elige tu plan"}</h1><p class="bajada">${bajadaPrueba() || "Puedes cambiarlo más adelante."}</p>
         <div class="planes">${planes.map(p => `<button type="button" class="plan" data-plan="${esc(p.id)}"><b>${esc(p.nombre)}</b><strong>${precioPlan(p)}</strong><small>${esc(resumenPlan(p))}</small></button>`).join("")}</div>`;
-      const opcional = plan.mensualidad == null;
-      if (!opcional && hecho("pago")) return `
-        <h1>${n.contaclub_activo ? "Todo al día con tu pago" : "Recibimos tu comprobante"}</h1><p class="bajada">Plan ${esc(plan.nombre)}, ${precioPlan(plan)}.</p>${estadoHtml()}
-        ${n.contaclub_activo ? "" : `<label class="soltar" id="soltar">${SOLTAR("¿Era otro? Cámbialo aquí")}</label>`}`;
-      if (opcional && (!montoPlan() || n.contaclub_implementacion_comprobante_url)) return `
-        <h1>Tu plan ya está activo</h1><p class="bajada">Plan ${esc(plan.nombre)}: pagas ${precioPlan(plan)}, a mes vencido.</p>${n.contaclub_implementacion_comprobante_url && montoPlan() ? `<div class="estado"><i></i><b>Estamos revisando tu pago</b><span>Es el de la configuración que hacemos por ti. Te escribimos para empezar.</span></div>` : ""}`;
+      if (hecho("pago")) return `
+        <h1>${!debePagar ? "Todo al día con tu pago" : "Recibimos tu comprobante"}</h1><p class="bajada">Plan ${esc(plan.nombre)}, ${COP(total(plan, meses))} ${cada(meses)}.</p>${estadoHtml()}
+        ${!debePagar ? "" : `<label class="soltar" id="soltar">${SOLTAR("¿Era otro? Cámbialo aquí")}</label>`}`;
       return `
-        <h1>${opcional ? "¿Lo configuramos por ti?" : "Activa tu cuenta"}</h1>
-        <p class="bajada">${opcional ? "Montamos tus productos, costos y fotos. Es opcional: también puedes hacerlo tú desde tu panel, paso a paso." : "Paga desde tu banco y sube aquí el comprobante."}</p>
+        <h1>${n.contaclub_prueba_hasta && !probando ? "Tu prueba terminó. ¿Seguimos?" : "Activa tu plan"}</h1>
+        <p class="bajada">Paga desde tu banco y sube aquí el comprobante. ${bajadaPrueba()}</p>
         <div class="pagar">
-          <div class="pagar__monto"><div><span>Plan ${esc(plan.nombre)}</span><br><strong>${COP(montoPlan())}</strong></div>${n.contaclub_activo ? "" : `<button type="button" class="enlace" id="otro-plan">Cambiar plan</button>`}</div>
+          <div class="pagar__monto"><div><span>Plan ${esc(plan.nombre)}</span><br><strong>${COP(total(plan, meses))}</strong><span> ${cada(meses)}</span></div><button type="button" class="enlace" id="otro-plan">Cambiar plan</button></div>
+          ${periodosHtml(plan, meses)}
           ${LOGOS}
           ${config.llave_pago ? `<div class="llave"><div><small>Llave para pagar</small><b>${esc(config.llave_pago)}</b></div><button type="button" class="btn btn--linea" id="copiar">Copiar</button></div>` : ""}
           ${config.llave_qr_url ? `<img class="pagar__qr" src="${esc(config.llave_qr_url)}" alt="Código QR para pagar">` : ""}
@@ -260,6 +277,11 @@ const PANTALLAS = {
     listo() {
       $$("[data-plan]", cuerpo).forEach(b => b.onclick = () => ocuparPlan(b));
       const otro = $("#otro-plan"); if (otro) otro.onclick = () => { cambiandoPlan = true; pintar(); };
+      // Se cambia solo el valor: volver a dibujar borraría el comprobante elegido.
+      $$("[data-meses]", cuerpo).forEach(b => b.onclick = () => {
+        meses = Number(b.dataset.meses); $$("[data-meses]", cuerpo).forEach(x => x.setAttribute("aria-pressed", x === b));
+        $(".pagar__monto strong").textContent = COP(total(plan, meses)); $(".pagar__monto strong + span").textContent = ` ${cada(meses)}`;
+      });
       const copiar = $("#copiar"); if (copiar) copiar.onclick = async () => {
         try { await navigator.clipboard.writeText(config.llave_pago); copiar.textContent = "Copiada"; } catch { aviso("Mantén presionada la llave para copiarla"); }
       };
@@ -281,8 +303,8 @@ const PANTALLAS = {
       zona.ondrop = (e) => { e.preventDefault(); zona.classList.remove("is-sobre"); elegir(e.dataTransfer.files?.[0]); };
     },
     async guardar() {
-      if (!archivo) { if (hecho("pago")) return; throw new Error("Sube una foto o PDF del comprobante. Si vas a pagar luego, toca «Pagar después»."); }
-      await guardar({ contaclub_implementacion_comprobante_url: await subir(archivo, "contaclub-implementacion") });
+      if (!archivo) { if (hecho("pago")) return; throw new Error(`Sube una foto o PDF del comprobante. Si vas a pagar luego, toca «${probando ? "Seguir probando" : "Pagar después"}».`); }
+      await guardar({ contaclub_meses: meses, contaclub_implementacion_comprobante_url: await subir(archivo, "contaclub-implementacion") });
       archivo = null;
       aviso("Comprobante recibido");
     },
@@ -558,6 +580,7 @@ const SOLTAR = (t) => `<input class="oculto" type="file" accept="image/*,applica
 async function ocuparPlan(b) {
   if (ocupado) return; ocupado = true; b.disabled = true; falla("");
   const id = b.dataset.plan;
+  if (id === n.contaclub_plan_id) { ocupado = false; b.disabled = false; cambiandoPlan = false; pintar(); return; }
   const { data, error } = await supabase.from("aliados").update({ contaclub_plan_id: id }).eq("id", n.id).select("contaclub_plan_id, contaclub_activo").maybeSingle();
   ocupado = false; b.disabled = false;
   if (error || data?.contaclub_plan_id !== id) { falla("No pudimos elegir ese plan. Intenta con otro o escríbenos."); return; }
@@ -657,7 +680,7 @@ function capa(clave, html) { if (escenaCapa === clave) return; escenaCapa = clav
 function pintarEscena() {
   const globos = $("#t-globos");
   if (paso === "pago") {
-    if (!archivo) { const e = n.contaclub_activo ? "is-abierto" : hecho("pago") ? "is-espera" : ""; capa("pago" + e, CANDADO(e)); }
+    if (!archivo) { const e = !debePagar ? "is-abierto" : hecho("pago") ? "is-espera" : ""; capa("pago" + e, CANDADO(e)); }
   } else if (paso === "cobros") {
     const llave = cobro?.llave || "", total = enPantalla().slice(0, 2).reduce((s, p) => s + (Number(p.precio) || 0), 0) || 37000;
     capa("cobros" + llave + !!cobro?.dom, `<div class="hojita" ${escenaCapa.startsWith("cobros") ? 'style="animation:none"' : ""}><h3>Tu pedido</h3><p><span>Total</span><b>${COP(total)}</b></p>${cobro?.dom ? "<p><span>Entrega</span><b>A domicilio</b></p>" : ""}<div class="met"><span class="${llave ? "" : "is-on"}">Efectivo</span>${llave ? '<span class="is-on">Transferencia</span>' : "<span>—</span>"}</div>${llave ? `<div class="llav">Paga a esta llave<b>${esc(llave)}</b></div>` : ""}</div>`);

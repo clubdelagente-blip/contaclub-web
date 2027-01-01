@@ -1,11 +1,9 @@
 -- Panel de administración: solo el Admin ve el resumen, los gastos y registra implementaciones.
 alter table auth.users add column email text, add column last_sign_in_at timestamptz;
-alter table public.aliados add column contaclub_standalone boolean default true;
-create table public.negocio_ingresos (negocio_id uuid, monto numeric, fecha date);
-create table public.negocio_carta_productos (negocio_id uuid);
+alter table public.aliados alter column contaclub_standalone set default true;
 insert into auth.users (id, created_at, email) values ('d0000000-0000-0000-0000-000000000009', now(), 'x@x.co');
 insert into public.aliados (id, user_id, nombre, contaclub_implementacion_pagada) values ('e9000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000009', 'Prueba', false);
-insert into public.negocio_ingresos select 'e9000000-0000-0000-0000-000000000001', 1000, d from unnest(array[public.contaclub_hoy(), public.contaclub_hoy(), public.contaclub_hoy() - 400]) d;
+insert into public.negocio_ingresos (negocio_id, monto, fecha) select 'e9000000-0000-0000-0000-000000000001', 1000, d from unnest(array[public.contaclub_hoy(), public.contaclub_hoy(), public.contaclub_hoy() - 400]) d;
 create policy todo on public.contaclub_gastos as permissive for select to anon using (false);
 do $$ declare r record; n int; begin
   perform set_config('prueba.uid', 'd0000000-0000-0000-0000-000000000009', false); perform set_config('prueba.rol', 'authenticated', false);

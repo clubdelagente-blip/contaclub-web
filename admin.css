@@ -77,3 +77,4 @@ dialog { border: 0; padding: 0; color: inherit; background: #fff; } dialog::back
 }
 @media (max-width: 480px) { .heroe .barras li:nth-child(odd):not(.is-on) span:not(.oculto) { visibility: hidden; } .cab__btn { width: 100%; } .cab__btn .btn { flex: 1; } .caja { padding: 22px 18px; } .caja__pie .btn { flex: 1; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; } }
+.desc { border: 0; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; } .desc legend { font-weight: 600; font-size: 15px; margin-bottom: 8px; padding: 0; } .desc .campo > span { font-weight: 400; }

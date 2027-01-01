@@ -1,6 +1,6 @@
 -- Mínimo mensual del plan por % (corre después de cobros.sql)
 \set ON_ERROR_STOP on
-truncate public.contaclub_cobros_mensuales, public.contaclub_pagos, public.aliados;
+truncate public.contaclub_cobros_mensuales, public.contaclub_pagos, public.aliados cascade;
 select set_config('prueba.uid', '', false), set_config('prueba.rol', '', false) \g /dev/null
 update public.contaclub_planes set minimo_mensual = 49900, minimo_desde = '2027-01-01' where nombre = 'Premium';
 insert into auth.users select ('d0000000-0000-0000-0000-00000000000' || n)::uuid, f::timestamptz from (values

@@ -39,9 +39,9 @@ estilos vive en `carta-estilos.js` y `carta-estilos.css` de El Club.
 renglones: ambos deben decir "listo". Qué cambia por tipo (palabras, estilo,
 categorías de cuentas) vive en `negocio-tipos.js` de El Club.
 
-El camino de un negocio nuevo: registro → `empezar.html` (plan y pago, tipo
-de negocio) → `dashboard.html`. Mientras se aprueba el pago, el panel muestra
-en qué va. Ya activo, Inicio lo guía para configurar productos, diseño,
+El camino de un negocio nuevo: registro → `empezar.html` (tipo de
+negocio) → `dashboard.html`, con 7 días de prueba. Se paga en
+`empezar.html#pago`. Ya activo, Inicio lo guía para configurar productos, diseño,
 cobros y cuentas (`empezar.html#productos`, `#diseno`…).
 `pagar-implementacion.html` queda para renovar.
 
@@ -54,3 +54,20 @@ funciona pero no muestra gastos, correos ni ventas.
 
 Una implementación marcada como pagada antes de esto no tiene valor guardado,
 así que no aparece en los ingresos.
+
+## Prueba gratis, Premium y pagos de varios meses
+
+`06_prueba_y_premium.sql`, también en ContaClub y después del 01 al 05. Se corre
+**antes** de publicar el código. Hace esto:
+
+- Cada cuenta nueva arranca con 7 días y todo abierto (`contaclub_prueba_hasta`).
+  Sin pago se pausan el panel y la carta; no se borra nada.
+- Quita la implementación. Quien ya la pagó conserva Costos.
+- Premium pasa a $79.900 fijos. El plan por % queda oculto, con sus clientes.
+- Se puede pagar 1, 3, 6 o 12 meses. El descuento está en cada plan
+  (`descuento_3`, `descuento_6`, `descuento_12`) y se cambia en Admin > Planes.
+  Lo que elige el negocio solo informa: los meses los confirma el Admin.
+- Equipo con PIN (`equipo.html`), caja e inventario.
+
+El valor se calcula en `contaclub_total`; `precios.js` repite la cuenta para
+mostrarla. Si cambia una, cambia la otra.

@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@800&family=Host+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="landing.css?v=3">
+<link rel="stylesheet" href="landing.css?v=4">
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
@@ -31,7 +31,7 @@
     </nav>
     <div class="nav__acciones">
       <a class="nav__entrar" href="login.html">Iniciar sesión</a>
-      <a class="btn btn--naranja btn--chico" href="#planes">Empezar</a>
+      <a class="btn btn--naranja btn--chico" href="registro.html">Probar gratis</a>
     </div>
   </div>
 </header>
@@ -46,7 +46,7 @@
       <h1 id="hero-titulo">Escanean, piden y la venta se anota sola.</h1>
       <p>Tu carta o catálogo con QR, los pedidos, el inventario y las cuentas en un solo lugar. Para restaurantes, bares, tiendas, barberías y más.</p>
       <div class="hero__cta">
-        <a class="btn btn--naranja" href="#planes">Elegir mi plan</a>
+        <a class="btn btn--naranja" href="registro.html">Probar 7 días gratis</a>
         <a class="btn btn--linea" href="#carta">Probar la carta</a>
       </div>
     </div>
@@ -214,6 +214,7 @@
 <section class="planes" id="planes">
   <div class="ancho">
     <h2 data-entra>Un plan para cada momento.</h2>
+    <p class="planes__gratis" data-entra>Empiezas con 7 días gratis y todo abierto. No pides permiso ni pagas nada para entrar: eliges el plan al final.</p>
     <div id="planes-lista"><p class="cargando">Cargando planes…</p></div>
   </div>
 </section>
@@ -225,8 +226,10 @@
     <div data-entra>
       <details><summary>¿Sirve si no vendo comida?</summary><p>Sí. Al registrarte eliges tu tipo de negocio y la carta se adapta. Si no usas mesas, como una tienda o una barbería, esa parte no aparece.</p></details>
       <details><summary>¿Mis clientes tienen que descargar una app?</summary><p>No. Escanean el código con la cámara y la carta abre en el navegador.</p></details>
-      <details><summary>¿Cobran comisión por cada venta?</summary><p>En Básico y Pro pagas una mensualidad fija y nada por pedido. Premium se cobra según lo que vendes por la carta, con un mínimo mensual que ves en el plan.</p></details>
+      <details><summary>¿Cobran comisión por cada venta?</summary><p>No. Pagas un valor fijo y todo lo que vendes es tuyo. Puedes pagar cada mes, cada 3 o 6 meses, o el año completo con descuento.</p></details>
       <details><summary>¿Qué plan incluye la carta con QR?</summary><p>Pro y Premium. Básico es para tomar pedidos desde el mostrador, fidelizar clientes y llevar tus cuentas.</p></details>
+      <details><summary>¿Cómo funcionan los 7 días gratis?</summary><p>Creas tu cuenta, dices qué negocio tienes y entras de una vez a todo el plan Premium. Al final eliges el plan que te sirva. Si no sigues, tu panel y tu carta quedan en pausa, pero no se borra nada.</p></details>
+      <details><summary>¿Mis empleados pueden ver mis cuentas?</summary><p>No. Con Premium cada persona entra con su nombre y un PIN. Toma pedidos o cobra, según lo que le permitas, y nunca ve tus ingresos ni tus gastos.</p></details>
       <details><summary>¿Sirve si algunos clientes prefieren la carta física?</summary><p>Sí. El mesero registra el pedido desde el panel y queda igual que uno hecho por QR.</p></details>
       <details><summary>¿Reemplaza la factura electrónica?</summary><p>No. ContaClub organiza pedidos, cobros y cuentas. Si tu negocio está obligado a facturar ante la DIAN, debes seguir haciéndolo con tu proveedor.</p></details>
       <details><summary>¿Puedo cancelar?</summary><p>Sí, cuando quieras.</p></details>
@@ -238,7 +241,7 @@
   <div class="ancho">
     <svg class="cierre__iso" viewBox="0 0 64 64" aria-hidden="true"><path class="iso-c" pathLength="100" d="M54 20a10 10 0 0 0-10-10H20a10 10 0 0 0-10 10v24a10 10 0 0 0 10 10h24a10 10 0 0 0 10-10"/><rect class="iso-p" x="25" y="25" width="14" height="14" rx="4"/></svg>
     <h2>Pon tu carta a trabajar.</h2>
-    <div class="hero__cta"><a class="btn btn--naranja" href="#planes">Elegir mi plan</a><a class="btn btn--linea" data-whatsapp hidden>Escribir por WhatsApp</a></div>
+    <div class="hero__cta"><a class="btn btn--naranja" href="registro.html">Probar 7 días gratis</a><a class="btn btn--linea" data-whatsapp hidden>Escribir por WhatsApp</a></div>
   </div>
 </section>
 </main>
@@ -252,6 +255,6 @@
 
 <script src="negocios.js?v=1"></script>
 <script src="landing.js?v=3"></script>
-<script type="module" src="index.js?v=3"></script>
+<script type="module" src="index.js?v=4"></script>
 </body>
 </html>

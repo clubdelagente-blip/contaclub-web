@@ -14,6 +14,8 @@ import { supabase, SUPABASE_URL } from 'https://elclubdelagente.com/supabase.js'
 import { comprimirImagen } from 'https://elclubdelagente.com/imagen.js';
 import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
 
+import { PERIODOS, total, descuento, periodo } from './precios.js?v=1';
+
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const COP = (n) => (n < 0 ? "−" : "") + "$" + Math.abs(Math.round(Number(n) || 0)).toLocaleString("es-CO");
@@ -51,7 +53,7 @@ async function iniciar() {
 async function cargar() {
   const cuenta = (t, s = "*") => supabase.from(t).select(s);
   const [n, p, pg, co, cf, vi, re, ga] = await Promise.all([
-    cuenta("aliados", "id, user_id, nombre, whatsapp, imagen_url, carta_tipo_negocio, contaclub_plan_id, contaclub_activo, contaclub_pagado_hasta, contaclub_implementacion_pagada, contaclub_implementacion_pagada_en, contaclub_implementacion_comprobante_url").eq("contaclub_standalone", true).order("nombre"),
+    cuenta("aliados", "id, user_id, nombre, whatsapp, imagen_url, carta_tipo_negocio, contaclub_plan_id, contaclub_activo, contaclub_pagado_hasta, contaclub_prueba_hasta, contaclub_meses, contaclub_implementacion_pagada, contaclub_implementacion_pagada_en, contaclub_implementacion_comprobante_url").eq("contaclub_standalone", true).order("nombre"),
     cuenta("contaclub_planes").order("orden"), cuenta("contaclub_pagos").order("created_at", { ascending: false }),
     cuenta("contaclub_cobros_mensuales").order("mes", { ascending: false }), cuenta("contaclub_config").eq("id", true).maybeSingle(),
     supabase.rpc("contaclub_visitas_por_negocio"), supabase.rpc("contaclub_admin_resumen"), cuenta("contaclub_gastos").order("fecha", { ascending: false }),
@@ -69,7 +71,7 @@ async function cargar() {
 async function refrescar() { try { await cargar(); pintar(); } catch (e) { aviso(e.message, true); } }
 
 /* ---------- Qué le pasa a cada negocio ---------- */
-const ESTADOS = { aprobar: ["Por aprobar", "n"], vencido: ["Vencido", "r"], porvencer: ["Vence pronto", "a"], sinpagar: ["Sin pagar", "g"], activo: ["Activo", "v"], pausado: ["Pausado", "g"] };
+const ESTADOS = { aprobar: ["Por aprobar", "n"], vencido: ["Vencido", "r"], porvencer: ["Vence pronto", "a"], sinpagar: ["Sin pagar", "g"], prueba: ["En prueba", "a"], sinprueba: ["Terminó la prueba", "r"], activo: ["Activo", "v"], pausado: ["Pausado", "g"] };
 const pagosDe = (id) => pagos.filter(p => p.negocio_id === id), fijo = (n) => n.plan?.mensualidad != null;
 // El nombre del archivo trae la hora en que se subió: así se sabe si el
 // comprobante es nuevo o ya corresponde a un pago registrado.
@@ -78,20 +80,26 @@ function comprobanteNuevo(n) {
   const subido = Number(url.match(/-(\d{13})-/)?.[1]) || 0;
   const ultimo = Math.max(0, ...pagosDe(n.id).map(p => +new Date(p.created_at)), +new Date(n.contaclub_implementacion_pagada_en || 0));
   if (ultimo) return subido > ultimo;
-  return n.contaclub_activo === false || (!!n.plan && !fijo(n) && !n.contaclub_implementacion_pagada);
+  return n.contaclub_activo === false || enPrueba(n);
 }
+// En sus 7 días gratis o recién terminados, sin haber pagado nunca.
+const enPrueba = (n) => !!n.contaclub_prueba_hasta && !n.contaclub_pagado_hasta && !(n.plan && !fijo(n));
 function estadoDe(n) {
   const vence = n.contaclub_pagado_hasta;
   if (comprobanteNuevo(n)) return "aprobar";
+  if (enPrueba(n)) return n.contaclub_activo !== false && n.contaclub_prueba_hasta >= hoy ? "prueba" : "sinprueba";
   if (n.contaclub_activo === false) return vence ? (vence < hoy ? "vencido" : "pausado") : "sinpagar";
   if (fijo(n) && vence) return vence < hoy ? "vencido" : vence <= masDias(hoy, 7) ? "porvencer" : "activo";
   return "activo";
 }
 const pill = (e) => `<span class="pill pill--${ESTADOS[e][1]}">${ESTADOS[e][0]}</span>`;
 const precio = (p) => !p ? "Sin plan" : p.mensualidad != null ? COP(p.mensualidad) : `${Number((p.porcentaje_volumen * 100).toFixed(2)).toLocaleString("es-CO")}% de ventas`;
-const faltaImpl = (n) => !n.contaclub_implementacion_pagada && Number(n.plan?.implementacion) > 0;
-// Lo mismo que cobra contaclub_pago_manual: la implementación solo la primera vez.
-const aPagar = (n) => fijo(n) ? Number(n.plan.mensualidad) + (!n.contaclub_pagado_hasta && faltaImpl(n) ? Number(n.plan.implementacion) : 0) : faltaImpl(n) ? Number(n.plan.implementacion) : 0;
+const aPagar = (n) => fijo(n) ? total(n.plan, periodo(n.contaclub_meses)) : 0;
+const porMeses = (m) => m === 12 ? "un año" : m > 1 ? `${m} meses` : "un mes";
+// Lo que deja al mes, contando el descuento de quien pagó varios meses juntos.
+const alMes = (n) => { const m = periodo(pagosDe(n.id)[0]?.meses); return total(n.plan, m) / m; };
+const pagando = (n) => n.contaclub_activo !== false && !enPrueba(n);
+const cuandoPrueba = (n) => { const f = n.contaclub_prueba_hasta; return f === hoy ? "hoy" : f === masDias(hoy, 1) ? "mañana" : `el ${fecha(f, { day: "numeric", month: "long" })}`; };
 const ventasMes = (n, m) => Number(n.mas.ventas?.[m]) || 0;
 const cara = (n) => `<i class="cara">${/^https:\/\//i.test(n.imagen_url || "") ? `<img src="${esc(n.imagen_url)}" alt="" loading="lazy">` : esc((n.nombre || "?").trim()[0]?.toUpperCase())}</i>`;
 const tipoDe = (n) => n.carta_tipo_negocio ? tipoNegocio(n.carta_tipo_negocio).nombre : "Sin elegir tipo";
@@ -103,6 +111,9 @@ function mensaje(n) {
   const h = `Hola, ${n.nombre}. `, v = n.contaclub_pagado_hasta, pagar = "https://contaclub.online/pagar-implementacion.html";
   if (n.estado === "vencido") return h + `Tu plan ${n.plan?.nombre || ""} de ContaClub venció el ${fecha(v)}. Puedes renovarlo aquí: ${pagar}`;
   if (n.estado === "porvencer") return h + `Tu plan ${n.plan?.nombre || ""} de ContaClub vence el ${fecha(v)}. Puedes renovarlo aquí: ${pagar}`;
+  const elegir = "https://contaclub.online/empezar.html#pago";
+  if (n.estado === "prueba") return h + `Tu prueba gratis de ContaClub termina ${cuandoPrueba(n)}. ¿Cómo te ha ido? Si quieres seguir, eliges tu plan aquí: ${elegir}`;
+  if (n.estado === "sinprueba") return h + `Tu prueba gratis de ContaClub terminó, pero todo lo que hiciste sigue guardado. Para seguir, eliges tu plan aquí: ${elegir}`;
   if (n.estado === "sinpagar") return h + "Vimos que creaste tu cuenta en ContaClub. ¿Te ayudamos a activarla? Puedes seguir aquí: https://contaclub.online/login.html";
   return h + "Te escribimos de ContaClub.";
 }
@@ -113,7 +124,7 @@ function movimientos() {
   const de = (id) => negocios.find(n => n.id === id)?.nombre || "Negocio eliminado", l = [];
   pagos.forEach(p => {
     const plan = planes.find(x => x.id === p.plan_id), mens = p.incluye_implementacion ? Math.min(Number(plan?.mensualidad) || 0, Number(p.monto)) : Number(p.monto), base = { f: dia(p.created_at), t: de(p.negocio_id), nid: p.negocio_id };
-    if (mens) l.push({ ...base, c: "Mensualidad", m: mens });
+    if (mens) l.push({ ...base, c: "Mensualidad", d: p.meses > 1 ? porMeses(p.meses) : "", m: mens });
     if (p.monto - mens > 0) l.push({ ...base, c: "Implementación", m: p.monto - mens });
   });
   cobros.filter(c => c.estado === "pagado" && Number(c.monto_cobro) > 0).forEach(c => l.push({ f: String(c.fecha_pago || c.mes).slice(0, 10), t: de(c.negocio_id), nid: c.negocio_id, c: "Porcentaje de ventas", d: mesLargo(c.mes.slice(0, 7)), m: Number(c.monto_cobro) }));
@@ -129,7 +140,7 @@ function movimientos() {
 }
 const delMes = (l, m) => l.filter(x => x.f.startsWith(m)), entro = (l) => suma(l.filter(x => x.m > 0), x => x.m), salio = (l) => -suma(l.filter(x => x.m < 0), x => x.m);
 const pendientes = () => cobros.filter(c => c.estado === "pendiente" && Number(c.monto_cobro) > 0);
-const porCobrar = () => suma(negocios.filter(n => n.estado === "vencido" && fijo(n)), n => n.plan.mensualidad) + suma(pendientes(), c => c.monto_cobro);
+const porCobrar = () => suma(negocios.filter(n => n.estado === "vencido" && fijo(n)), aPagar) + suma(pendientes(), c => c.monto_cobro);
 function barras(meses, valor, elegido, ir) {
   const v = meses.map(valor), tope = Math.max(1, ...v);
   return `<ol class="barras">${meses.map((m, i) => { const d = `<i style="--h:${(v[i] / tope).toFixed(3)};--i:${i}"></i><span aria-hidden="true">${mesCorto(m)}</span><span class="oculto">${mesLargo(m)}: ${COP(v[i])}</span>`; return `<li class="${m === elegido ? "is-on" : ""}" title="${mesLargo(m)}: ${COP(v[i])}">${ir ? `<button type="button" data-mes="${m}" aria-pressed="${m === elegido}">${d}</button>` : `<div>${d}</div>`}</li>`; }).join("")}</ol>`;
@@ -140,7 +151,7 @@ const doce = (hasta) => Array.from({ length: 12 }, (_, i) => masMeses(hasta, i -
 const VISTAS = {
   resumen() {
     const mes = hoy.slice(0, 7), l = movimientos(), este = delMes(l, mes), ent = entro(este), sal = salio(este), antes = entro(delMes(l, masMeses(mes, -1)));
-    const activos = negocios.filter(n => n.contaclub_activo !== false), fijoMes = suma(activos.filter(fijo), n => n.plan.mensualidad);
+    const activos = negocios.filter(pagando), prueban = negocios.filter(n => n.estado === "prueba").length, fijoMes = Math.round(suma(activos.filter(fijo), alMes));
     const top = negocios.map(n => [n, ventasMes(n, mes)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
     const tareas = porHacer(), cada = suma(gastos.filter(g => g.cada_mes && (!g.hasta || g.hasta >= hoy)), g => g.monto), ref = planes.find(p => p.activo && p.mensualidad && p.nivel !== 1) || planes.find(p => p.activo && p.mensualidad);
     const meta = cada && ref ? Math.ceil(cada / ref.mensualidad) : 0;
@@ -148,7 +159,7 @@ const VISTAS = {
     <section class="heroe"><div><h2>Entró en ${mesLargo(mes).split(" ")[0]}</h2><strong data-cuenta="${ent}">${COP(ent)}</strong><p>${antes ? `En ${mesLargo(masMeses(mes, -1)).split(" ")[0]} entraron ${COP(antes)}` : "Aquí se suma cada pago que apruebas"}</p></div>${barras(doce(mes), m => entro(delMes(l, m)), mes, true)}</section>
     <div class="datos">
       <div><span>Mensualidades activas</span><strong>${COP(fijoMes)}</strong><small>Lo que entra cada mes si todos renuevan</small></div>
-      <div><span>Negocios activos</span><strong>${activos.length}</strong><small>${negocios.length === 1 ? "De 1 registrado" : `De ${negocios.length} registrados`}</small></div>
+      <div><span>Negocios activos</span><strong>${activos.length}</strong><small>${prueban ? `Y ${prueban} en prueba gratis` : negocios.length === 1 ? "De 1 registrado" : `De ${negocios.length} registrados`}</small></div>
       <div><span>Por cobrar</span><strong>${COP(porCobrar())}</strong><small>Planes vencidos y cobros pendientes</small></div>
       <div><span>Te queda este mes</span><strong>${COP(ent - sal)}</strong><small>${sal ? `Después de ${COP(sal)} en gastos` : "Anota tus gastos en Ingresos"}</small></div>
     </div>
@@ -164,9 +175,9 @@ const VISTAS = {
     const q = busca.trim().toLowerCase(), l = negocios.filter(n => pasa(n, filtro) && (!q || [n.nombre, n.whatsapp, n.mas.correo].some(x => String(x || "").toLowerCase().includes(q))));
     return `<header class="cab"><div><h1>Negocios</h1><p>${negocios.length} ${negocios.length === 1 ? "registrado" : "registrados"}</p></div></header>
     <div class="barra"><label class="buscar">${I.buscar}<input id="busca" type="search" placeholder="Nombre, correo o WhatsApp" aria-label="Buscar negocio" value="${esc(busca)}"></label>
-      <div class="filtros" role="group" aria-label="Filtrar">${[["todos", "Todos"], ["activos", "Activos"], ["aprobar", "Por aprobar"], ["vencido", "Vencidos"], ["porvencer", "Vencen pronto"], ["sinpagar", "Sin pagar"]].map(([id, t]) => `<button type="button" data-filtro="${id}" aria-pressed="${id === filtro}">${t}<b>${cuantos(id)}</b></button>`).join("")}</div></div>
+      <div class="filtros" role="group" aria-label="Filtrar">${[["todos", "Todos"], ["activos", "Activos"], ["prueba", "En prueba"], ["sinprueba", "Terminó la prueba"], ["aprobar", "Por aprobar"], ["vencido", "Vencidos"], ["porvencer", "Vencen pronto"], ["sinpagar", "Sin pagar"]].map(([id, t]) => `<button type="button" data-filtro="${id}" aria-pressed="${id === filtro}">${t}<b>${cuantos(id)}</b></button>`).join("")}</div></div>
     ${l.length ? `<div class="tabla"><div class="tabla__cab" aria-hidden="true"><span>Negocio</span><span>Estado</span><span>Plan</span><span>Pagado hasta</span><span class="num">Vendió este mes</span><span></span></div>
-      <ul>${l.map(n => `<li><button type="button" data-ficha="${n.id}"><span class="quien">${cara(n)}<span><b>${esc(n.nombre)}</b><small>${esc(tipoDe(n))}</small></span></span><span>${pill(n.estado)}</span><span><b>${esc(n.plan?.nombre || "Sin plan")}</b><small>${precio(n.plan)}</small></span><span class="vence">${n.contaclub_pagado_hasta && fijo(n) ? fecha(n.contaclub_pagado_hasta) : fijo(n) ? "Sin fecha" : "No aplica"}</span><span class="num">${conResumen ? COP(ventasMes(n, mes)) : "Sin dato"}</span>${I.ir}</button></li>`).join("")}</ul></div>`
+      <ul>${l.map(n => `<li><button type="button" data-ficha="${n.id}"><span class="quien">${cara(n)}<span><b>${esc(n.nombre)}</b><small>${esc(tipoDe(n))}</small></span></span><span>${pill(n.estado)}</span><span><b>${esc(n.plan?.nombre || "Sin plan")}</b><small>${precio(n.plan)}</small></span><span class="vence">${enPrueba(n) ? `Prueba hasta ${fecha(n.contaclub_prueba_hasta, { day: "numeric", month: "short" })}` : n.contaclub_pagado_hasta && fijo(n) ? fecha(n.contaclub_pagado_hasta) : fijo(n) ? "Sin fecha" : "No aplica"}</span><span class="num">${conResumen ? COP(ventasMes(n, mes)) : "Sin dato"}</span>${I.ir}</button></li>`).join("")}</ul></div>`
       : `<div class="bloque"><p class="nada">${negocios.length ? "Ningún negocio coincide." : "Todavía no hay negocios. Cuando alguien se registre en contaclub.online, aparece aquí."}</p></div>`}`;
   },
 
@@ -175,7 +186,7 @@ const VISTAS = {
     const l = movimientos(), este = delMes(l, mesVisto), ent = entro(este), sal = salio(este), cat = (m, c) => suma(delMes(l, m).filter(x => x.c === c), x => x.m);
     const pend = pendientes(), porciento = planes.some(p => p.mensualidad == null), anterior = masMeses(hoy.slice(0, 7), -1);
     const fila = (m) => [cat(m, "Mensualidad"), cat(m, "Porcentaje de ventas"), cat(m, "Implementación"), entro(delMes(l, m)), salio(delMes(l, m))];
-    const filas = [...meses].reverse().map(m => [m, fila(m)]), total = filas.reduce((s, [, f]) => s.map((x, i) => x + f[i]), [0, 0, 0, 0, 0]);
+    const conImpl = l.some(x => x.c === "Implementación"); const filas = [...meses].reverse().map(m => [m, fila(m)]), total = filas.reduce((s, [, f]) => s.map((x, i) => x + f[i]), [0, 0, 0, 0, 0]);
     return `<header class="cab"><div><h1>Ingresos</h1><p>Lo que entra y sale de ContaClub</p></div><div class="cab__btn"><button type="button" class="btn btn--linea" id="csv">Descargar Excel</button>${conGastos ? `<button type="button" class="btn btn--naranja" id="gasto">${I.mas}Anotar gasto</button>` : ""}</div></header>
     <section class="heroe"><div><h2>${mayus(mesLargo(mesVisto))}</h2><strong data-cuenta="${ent - sal}">${COP(ent - sal)}</strong><p>Entraron ${COP(ent)} y salieron ${COP(sal)}</p>
       <div class="flechas"><button type="button" data-mover="-1" aria-label="Doce meses antes">${I.antes}</button><button type="button" data-mover="1" aria-label="Doce meses después" ${ventana >= 0 ? "disabled" : ""}>${I.ir}</button><span>${mesCorto(meses[0])} ${meses[0].slice(0, 4)} a ${mesCorto(fin)} ${fin.slice(0, 4)}</span></div></div>${barras(meses, m => entro(delMes(l, m)), mesVisto, true)}</section>
@@ -185,13 +196,13 @@ const VISTAS = {
       ${porciento ? `<section class="bloque"><h2>Cobros por porcentaje</h2><p class="bajo">Los planes que pagan según sus ventas. Calcula ${mesLargo(anterior).split(" ")[0]} y cóbrales.</p><button type="button" class="btn btn--linea" id="calcular">Calcular ${mesLargo(anterior).split(" ")[0]}</button>
         ${pend.length ? `<ul class="tareas">${pend.map(c => { const n = negocios.find(x => x.id === c.negocio_id); return n ? `<li>${cara(n)}<div><b>${esc(n.nombre)}</b><small>${mayus(mesLargo(c.mes.slice(0, 7)))}: ${COP(c.monto_cobro)}</small></div><div class="par">${btnWa(n, "Cobrar", "btn btn--linea btn--chico", mensajeCobro(n, c))}<button type="button" class="btn btn--verde btn--chico" data-pagado="${c.id}">Ya pagó</button></div></li>` : ""; }).join("")}</ul>` : `<p class="nada">No hay cobros pendientes.</p>`}</section>` : ""}
     </div>
-    <section class="bloque"><h2>Mes a mes</h2><div class="rueda" tabindex="0" role="region" aria-label="Tabla mes a mes"><table><thead><tr><th>Mes</th><th>Mensualidades</th><th>% de ventas</th><th>Implementaciones</th><th>Entró</th><th>Salió</th><th>Quedó</th></tr></thead>
-      <tbody>${filas.map(([m, f]) => `<tr class="${m === mesVisto ? "is-on" : ""}"><th>${mayus(mesLargo(m))}</th>${f.map(x => `<td class="${x ? "" : "cero"}">${COP(x)}</td>`).join("")}<td><b>${COP(f[3] - f[4])}</b></td></tr>`).join("")}</tbody><tfoot><tr><th>Total</th>${total.map(x => `<td>${COP(x)}</td>`).join("")}<td>${COP(total[3] - total[4])}</td></tr></tfoot></table></div></section>`;
+    <section class="bloque"><h2>Mes a mes</h2><div class="rueda" tabindex="0" role="region" aria-label="Tabla mes a mes"><table><thead><tr><th>Mes</th><th>Mensualidades</th><th>% de ventas</th>${conImpl ? "<th>Implementaciones</th>" : ""}<th>Entró</th><th>Salió</th><th>Quedó</th></tr></thead>
+      <tbody>${filas.map(([m, f]) => `<tr class="${m === mesVisto ? "is-on" : ""}"><th>${mayus(mesLargo(m))}</th>${f.map((x, i) => i === 2 && !conImpl ? "" : `<td class="${x ? "" : "cero"}">${COP(x)}</td>`).join("")}<td><b>${COP(f[3] - f[4])}</b></td></tr>`).join("")}</tbody><tfoot><tr><th>Total</th>${total.map((x, i) => i === 2 && !conImpl ? "" : `<td>${COP(x)}</td>`).join("")}<td>${COP(total[3] - total[4])}</td></tr></tfoot></table></div></section>`;
   },
 
   planes: () => `<header class="cab"><div><h1>Planes</h1><p>Lo que ven los clientes en la página</p></div><div class="cab__btn"><button type="button" class="btn btn--naranja" data-plan="">${I.mas}Crear plan</button></div></header>
     <div class="planes">${planes.map(p => { const c = negocios.filter(n => n.contaclub_plan_id === p.id).length, car = String(p.caracteristicas || "").split("\n").filter(x => x.trim()); return `<article class="bloque plan ${p.activo ? "" : "is-off"}"><header><h2>${esc(p.nombre)}</h2>${p.activo ? "" : `<span class="pill pill--g">Oculto</span>`}</header>
-      <strong>${precio(p)}</strong><small>${[p.mensualidad != null ? "al mes" : "", p.minimo_mensual ? `mínimo ${COP(p.minimo_mensual)} al mes` : "", p.umbral_facturacion ? `desde ${COP(p.umbral_facturacion)} en ventas` : "", Number(p.implementacion) ? `implementación ${COP(p.implementacion)}` : "sin implementación"].filter(Boolean).join(", ")}</small>
+      <strong>${precio(p)}</strong><small>${[p.mensualidad != null ? `al mes. Descuento: ${[3, 6, 12].map(m => `${descuento(p, m)}%`).join(", ")}` : "", p.minimo_mensual ? `mínimo ${COP(p.minimo_mensual)} al mes` : "", p.umbral_facturacion ? `desde ${COP(p.umbral_facturacion)} en ventas` : ""].filter(Boolean).join(", ")}</small>
       <p>${c} ${c === 1 ? "negocio" : "negocios"}</p>${car.length ? `<details><summary>Lo que incluye (${car.length})</summary><ul>${car.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}<button type="button" class="btn btn--linea" data-plan="${p.id}">Editar</button></article>`; }).join("")}</div>`,
 
   ajustes: () => `<header class="cab"><div><h1>Ajustes</h1><p>Dónde te pagan los negocios</p></div></header>
@@ -201,14 +212,16 @@ const VISTAS = {
       <button class="btn btn--naranja">Guardar</button></form>
     <button type="button" class="btn btn--linea solo-cel" data-salir>Cerrar sesión</button>`,
 };
-const pasa = (n, f) => f === "todos" || (f === "activos" ? n.contaclub_activo !== false : n.estado === f);
+const pasa = (n, f) => f === "todos" || (f === "activos" ? pagando(n) : n.estado === f);
 const mensajeCobro = (n, c) => `Hola, ${n.nombre}. Tu cobro de ContaClub de ${mesLargo(c.mes.slice(0, 7))} es de ${COP(c.monto_cobro)}.${config.llave_pago ? ` Puedes pagarlo a la llave ${config.llave_pago}.` : ""} Cuando lo hagas, envíanos el comprobante por aquí.`;
 function porHacer() {
   const l = [], de = (e) => negocios.filter(n => n.estado === e), chico = "btn btn--linea btn--chico";
-  de("aprobar").forEach(n => l.push({ n, que: fijo(n) ? `Envió el comprobante de ${COP(aPagar(n))}` : "Envió un comprobante", boton: `<button type="button" class="btn btn--naranja btn--chico" data-ficha="${n.id}">Revisar</button>` }));
+  de("aprobar").forEach(n => l.push({ n, que: fijo(n) ? `Envió el comprobante de ${COP(aPagar(n))}, ${porMeses(periodo(n.contaclub_meses))}` : "Envió un comprobante", boton: `<button type="button" class="btn btn--naranja btn--chico" data-ficha="${n.id}">Revisar</button>` }));
   de("vencido").forEach(n => l.push({ n, que: `Venció el ${fecha(n.contaclub_pagado_hasta, { day: "numeric", month: "short" })}`, boton: btnWa(n, "Recordar", chico) }));
   pendientes().forEach(c => { const n = negocios.find(x => x.id === c.negocio_id); if (n) l.push({ n, que: `Debe ${COP(c.monto_cobro)} de ${mesLargo(c.mes.slice(0, 7)).split(" ")[0]}`, boton: btnWa(n, "Cobrar", chico, mensajeCobro(n, c)) }); });
   de("porvencer").forEach(n => l.push({ n, que: n.contaclub_pagado_hasta === hoy ? "Vence hoy" : `Vence el ${fecha(n.contaclub_pagado_hasta, { day: "numeric", month: "short" })}`, boton: btnWa(n, "Recordar", chico) }));
+  de("prueba").filter(n => n.contaclub_prueba_hasta <= masDias(hoy, 2)).forEach(n => l.push({ n, que: `Su prueba termina ${cuandoPrueba(n)}`, boton: btnWa(n, "Escribir", chico) }));
+  de("sinprueba").forEach(n => l.push({ n, que: `Terminó su prueba ${n.contaclub_prueba_hasta >= hoy ? "antes de tiempo" : `el ${fecha(n.contaclub_prueba_hasta, { day: "numeric", month: "short" })}`} y no ha pagado`, boton: btnWa(n, "Escribir", chico) }));
   de("sinpagar").forEach(n => l.push({ n, que: n.contaclub_plan_id ? `Eligió ${esc(n.plan?.nombre || "un plan")} y no ha pagado` : "Se registró y no ha elegido plan", boton: btnWa(n, "Escribir", chico) }));
   return l;
 }
@@ -282,17 +295,18 @@ function pintarFicha(id) {
   ficha.dataset.id = id;
   ficha.innerHTML = `<header class="ficha__cab">${cara(n)}<div><h2>${esc(n.nombre)}</h2><p>${esc(tipoDe(n))}</p></div>${pill(n.estado)}<button type="button" class="x" data-cerrar aria-label="Cerrar">${I.cerrar}</button></header>
     ${nuevo ? `<section class="revisar"><h3>Comprobante por revisar</h3>${/\.pdf(\?|$)/i.test(url) ? `<a class="btn btn--linea" href="${esc(url)}" target="_blank" rel="noopener">Abrir el PDF</a>` : `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Comprobante de pago. Ábrelo para verlo grande."></a>`}
-      <p>${aPagar(n) ? `Debe ser por <b>${COP(aPagar(n))}</b>${config.llave_pago ? ` a ${esc(config.llave_pago)}` : ""}. Confírmalo en tu banco antes de aprobar.` : "Asígnale un plan para poder aprobarlo."}</p>
-      ${aPagar(n) ? `<button type="button" class="btn btn--naranja" data-hacer="${fijo(n) ? "mes" : "impl"}">Aprobar pago</button>` : ""}</section>` : ""}
+      <p>${aPagar(n) ? `Debe ser por <b>${COP(aPagar(n))}</b>, ${porMeses(periodo(n.contaclub_meses))}${config.llave_pago ? ` a ${esc(config.llave_pago)}` : ""}. Confírmalo en tu banco antes de aprobar.` : "Asígnale un plan para poder aprobarlo."}</p>
+      ${aPagar(n) ? `<button type="button" class="btn btn--naranja" data-hacer="mes">Aprobar pago</button>` : ""}</section>` : ""}
     <div class="atajos">${btnWa(n, "WhatsApp")}<a class="btn btn--linea" href="Carta.html?aliado=${esc(n.id)}" target="_blank" rel="noopener">Ver su carta</a><button type="button" class="btn btn--linea" data-hacer="entrar">Entrar a su panel</button></div>
     <section><h3>Plan</h3>
       <label class="campo"><span class="oculto">Plan</span><select data-hacer="plan"><option value="">Sin plan</option>${planes.map(p => `<option value="${p.id}" ${p.id === n.contaclub_plan_id ? "selected" : ""}>${esc(p.nombre)}, ${precio(p)}</option>`).join("")}</select></label>
       <div class="linea"><div><b>Cuenta activa</b><small>${n.contaclub_activo === false ? "No puede usar su panel" : "Puede usar su panel"}</small></div><label class="suiche"><input type="checkbox" data-hacer="activo" aria-label="Cuenta activa" ${n.contaclub_activo === false ? "" : "checked"}><i></i></label></div>
-      ${fijo(n) ? `<div class="linea"><div><b>${n.contaclub_pagado_hasta ? `Pagado hasta el ${fecha(n.contaclub_pagado_hasta)}` : "Sin fecha de vencimiento"}</b><small>${n.contaclub_pagado_hasta ? "Se suspende 5 días después" : "No se suspende solo"}</small></div>${nuevo ? "" : `<button type="button" class="btn btn--linea btn--chico" data-hacer="mes">Sumar un mes</button>`}</div>` : ""}
-      <div class="linea"><div><b>Implementación</b><small>${n.contaclub_implementacion_pagada ? `Pagada${n.contaclub_implementacion_pagada_en ? ` el ${fecha(dia(n.contaclub_implementacion_pagada_en))}` : ""}. Tiene Costos.` : "Sin pagar. No ve la sección Costos."}</small></div><button type="button" class="btn btn--linea btn--chico" data-hacer="${n.contaclub_implementacion_pagada ? "quitarimpl" : "impl"}">${n.contaclub_implementacion_pagada ? "Quitar" : "Registrar"}</button></div>
+      ${!n.contaclub_pagado_hasta && ["prueba", "sinprueba", "sinpagar"].includes(n.estado) ? `<div class="linea"><div><b>${n.estado === "prueba" ? `Prueba gratis hasta el ${fecha(n.contaclub_prueba_hasta)}` : n.estado === "sinprueba" ? "Terminó su prueba gratis" : "No ha tenido prueba gratis"}</b><small>${n.estado === "prueba" ? "Tiene abierto todo el Premium" : "Su panel y su carta están en pausa"}</small></div><button type="button" class="btn btn--linea btn--chico" data-hacer="prueba">Dar 7 días más</button></div>` : ""}
+      ${fijo(n) ? `<div class="linea"><div><b>${enPrueba(n) ? "No ha pagado todavía" : n.contaclub_pagado_hasta ? `Pagado hasta el ${fecha(n.contaclub_pagado_hasta)}` : "Sin fecha de vencimiento"}</b><small>${enPrueba(n) ? `Su mes empieza al terminar la prueba` : n.contaclub_pagado_hasta ? "Se suspende 5 días después" : "No se suspende solo"}</small></div>${nuevo ? "" : `<button type="button" class="btn btn--linea btn--chico" data-hacer="mes">${enPrueba(n) ? "Registrar pago" : "Sumar un pago"}</button>`}</div>` : ""}
+      ${n.contaclub_implementacion_pagada ? `<div class="linea"><div><b>Tiene Costos en cualquier plan</b><small>Pagó implementación${n.contaclub_implementacion_pagada_en ? ` el ${fecha(dia(n.contaclub_implementacion_pagada_en))}` : ""}</small></div><button type="button" class="btn btn--linea btn--chico" data-hacer="quitarimpl">Quitar</button></div>` : ""}
       ${deben.map(c => `<div class="linea"><div><b>Debe ${COP(c.monto_cobro)}</b><small>Porcentaje de ${mesLargo(c.mes.slice(0, 7))}</small></div>${btnWa(n, "Cobrar", "btn btn--linea btn--chico", mensajeCobro(n, c))}</div>`).join("")}</section>
     ${conResumen ? `<section><h3>Lo que vende</h3><p class="grande">${COP(ventasMes(n, hoy.slice(0, 7)))}<small>este mes</small></p>${barras(meses, m => ventasMes(n, m), hoy.slice(0, 7))}</section>` : ""}
-    <section><h3>Lo que te ha pagado</h3>${hist.length ? `<p class="grande">${COP(suma(hist, x => x.m))}<small>en total</small></p><ul class="movs">${hist.slice(0, 12).map(x => `<li><div><span><b>${x.c}</b><small>${fecha(x.f)}</small></span><strong>${COP(x.m)}</strong></div></li>`).join("")}</ul>` : `<p class="nada">Todavía no tiene pagos registrados.</p>`}${ver && !nuevo ? `<a class="enlace" href="${esc(url)}" target="_blank" rel="noopener">Ver el último comprobante</a>` : ""}</section>
+    <section><h3>Lo que te ha pagado</h3>${hist.length ? `<p class="grande">${COP(suma(hist, x => x.m))}<small>en total</small></p><ul class="movs">${hist.slice(0, 12).map(x => `<li><div><span><b>${x.c}</b><small>${fecha(x.f)}${x.d ? `, ${x.d}` : ""}</small></span><strong>${COP(x.m)}</strong></div></li>`).join("")}</ul>` : `<p class="nada">Todavía no tiene pagos registrados.</p>`}${ver && !nuevo ? `<a class="enlace" href="${esc(url)}" target="_blank" rel="noopener">Ver el último comprobante</a>` : ""}</section>
     <section><h3>Datos</h3><dl class="lista">${dato("Correo", n.mas.correo)}${dato("WhatsApp", n.whatsapp)}${dato("Se registró", n.mas.registrado && fecha(dia(n.mas.registrado)))}${dato("Última entrada", n.mas.ultimo_ingreso && fecha(dia(n.mas.ultimo_ingreso)))}${conResumen ? dato("Productos", String(n.mas.productos ?? 0)) : ""}${dato("Visitas a su carta", `${Number(v.visitas_30d || 0).toLocaleString("es-CO")} en 30 días`)}</dl></section>`;
 }
 ficha.addEventListener("click", (e) => {
@@ -300,9 +314,9 @@ ficha.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-hacer]"), n = negocios.find(x => x.id === ficha.dataset.id); if (!b || !n) return;
   const cambiar = (c, t) => bien(supabase.from("aliados").update(c).eq("id", n.id), t);
   ({
-    mes: () => confirmar(`¿Recibiste ${COP(aPagar(n))} de ${n.nombre}?`, `Se activa la cuenta y queda pagada un mes más.`, "Sí, aprobar", () => bien(supabase.rpc("contaclub_pago_manual", { p_negocio: n.id }), "Pago aprobado")),
-    impl: () => formImpl(n),
-    quitarimpl: () => confirmar("¿Quitar la implementación?", "El negocio deja de ver Costos. Los pagos ya registrados no se borran.", "Quitar", () => cambiar({ contaclub_implementacion_pagada: false }, "Implementación quitada")),
+    mes: () => formPago(n),
+    prueba: () => { const hasta = masDias(n.contaclub_prueba_hasta > hoy ? n.contaclub_prueba_hasta : hoy, 7); confirmar(`¿Darle 7 días más a ${n.nombre}?`, `Tendrá todo el Premium abierto hasta el ${fecha(hasta)}, sin pagar.`, "Dar 7 días", () => cambiar({ contaclub_prueba_hasta: hasta, contaclub_activo: true }, "Prueba alargada")); },
+    quitarimpl: () => confirmar(`¿Quitarle Costos a ${n.nombre}?`, "Solo lo verá si su plan es Premium. Los pagos ya registrados no se borran.", "Quitar", () => cambiar({ contaclub_implementacion_pagada: false }, "Costos quitado")),
     entrar: () => ocupar(b, "Generando…", () => entrar(n)),
   })[b.dataset.hacer]?.();
 });
@@ -337,13 +351,10 @@ caja.addEventListener("close", () => { const c = alCancelar; alCancelar = null; 
 const pie = (t, extra = "") => `<div class="caja__pie">${extra}<button type="button" class="btn btn--linea" data-cerrar>Cancelar</button><button class="btn btn--naranja">${t}</button></div>`;
 const confirmar = (t, d, boton, fn, cancelar) => abrirCaja(`<h2>${esc(t)}</h2><p>${esc(d)}</p>${pie(boton)}`, fn, cancelar);
 
-function formImpl(n) {
-  abrirCaja(`<h2>Implementación de ${esc(n.nombre)}</h2><p>Se le abre la sección Costos y el valor entra a tus ingresos.</p><label class="campo"><span>¿Cuánto te pagó?</span><input name="monto" data-plata inputmode="numeric" value="${Number(n.plan?.implementacion) ? Number(n.plan.implementacion).toLocaleString("es-CO") : ""}"></label><label class="chk"><input type="checkbox" name="gratis">No la cobré</label>${pie("Registrar")}`, (f) => {
-    if (f.gratis.checked) return bien(supabase.from("aliados").update({ contaclub_implementacion_pagada: true, contaclub_implementacion_pagada_en: new Date().toISOString() }).eq("id", n.id), "Implementación registrada");
-    const p_monto = numero(f.monto.value); if (!p_monto) throw new Error("Escribe cuánto te pagó.");
-    if (!conGastos) throw new Error("Para guardar el valor falta correr supabase/05_admin.sql.");
-    return bien(supabase.rpc("contaclub_pago_implementacion", { p_negocio: n.id, p_monto }), "Implementación registrada");
-  });
+function formPago(n) {
+  const m0 = periodo(n.contaclub_meses);
+  abrirCaja(`<h2>¿Recibiste el pago de ${esc(n.nombre)}?</h2><p>Se activa la cuenta y el tiempo se suma a la fecha que ya tiene.</p><label class="campo"><span>¿Cuánto pagó?</span><select name="meses">${PERIODOS.map(([m]) => `<option value="${m}" ${m === m0 ? "selected" : ""}>${COP(total(n.plan, m))}, ${porMeses(m)}${descuento(n.plan, m) ? ` con ${descuento(n.plan, m)}% menos` : ""}</option>`).join("")}</select></label>${pie("Sí, aprobar")}`,
+    (f) => bien(supabase.rpc("contaclub_pago_manual", { p_negocio: n.id, p_meses: Number(f.meses.value) }), "Pago aprobado"));
 }
 function formGasto(g) {
   abrirCaja(`<h2>${g ? "Gasto" : "Anotar gasto"}</h2><label class="campo"><span>¿En qué?</span><input name="concepto" maxlength="80" autocomplete="off" placeholder="Publicidad" value="${esc(g?.concepto)}"></label>
@@ -362,13 +373,13 @@ function formPlan(p) {
   const plata = (v) => Number(v) ? Number(v).toLocaleString("es-CO") : "", porc = p && p.mensualidad == null, minimo = planes.some(x => "minimo_mensual" in x);
   abrirCaja(`<h2>${p ? `Editar ${esc(p.nombre)}` : "Crear plan"}</h2><label class="campo"><span>Nombre</span><input name="nombre" maxlength="40" value="${esc(p?.nombre)}"></label>
     <fieldset class="modo"><legend>¿Cómo se cobra?</legend><label><input type="radio" name="modo" value="fijo" ${porc ? "" : "checked"}>Valor fijo al mes</label><label><input type="radio" name="modo" value="porc" ${porc ? "checked" : ""}>Porcentaje de ventas</label></fieldset>
-    <div data-si="fijo"><label class="campo"><span>Mensualidad</span><input name="mensualidad" data-plata inputmode="numeric" value="${plata(p?.mensualidad)}"></label></div>
+    <div data-si="fijo"><label class="campo"><span>Mensualidad</span><input name="mensualidad" data-plata inputmode="numeric" value="${plata(p?.mensualidad)}"></label><fieldset class="desc"><legend>Descuento si paga junto (%)</legend>${[[3, "3 meses"], [6, "6 meses"], [12, "1 año"]].map(([m, t], i) => `<label class="campo"><span>${t}</span><input name="d${m}" type="number" min="0" max="90" step="1" value="${p?.[`descuento_${m}`] ?? [5, 10, 15][i]}"></label>`).join("")}</fieldset></div>
     <div data-si="porc"><div class="par2"><label class="campo"><span>Porcentaje</span><input name="porcentaje" type="number" min="0" max="100" step="0.01" value="${p?.porcentaje_volumen != null ? Number((p.porcentaje_volumen * 100).toFixed(4)) : ""}"></label>${minimo ? `<label class="campo"><span>Mínimo al mes</span><input name="minimo" data-plata inputmode="numeric" value="${plata(p?.minimo_mensual)}"></label>` : ""}</div><label class="campo"><span>Cobrar solo desde estas ventas al mes (opcional)</span><input name="umbral" data-plata inputmode="numeric" value="${plata(p?.umbral_facturacion)}"></label></div>
-    <label class="campo"><span>Implementación, pago único (opcional)</span><input name="implementacion" data-plata inputmode="numeric" value="${plata(p?.implementacion)}"></label>
-    <label class="campo"><span>¿Qué abre?</span><select name="nivel"><option value="2">Todo, con carta y QR</option><option value="1" ${p?.nivel === 1 ? "selected" : ""}>Básico, sin carta pública ni mesas</option></select></label>
+    <label class="campo"><span>¿Qué abre?</span><select name="nivel"><option value="1" ${p?.nivel === 1 ? "selected" : ""}>Básico: cuentas, pedidos y clientes</option><option value="2" ${p?.nivel === 1 || p?.nivel === 3 ? "" : "selected"}>Pro: también carta con QR, mesas y domicilios</option><option value="3" ${p?.nivel === 3 ? "selected" : ""}>Premium: también costos, inventario, caja y equipo</option></select></label>
     <label class="campo"><span>Lo que incluye, un renglón por cosa</span><textarea name="car" rows="6">${esc(p?.caracteristicas)}</textarea></label>
     <label class="chk"><input type="checkbox" name="activo" ${p && !p.activo ? "" : "checked"}>Mostrar en la página</label>${pie("Guardar plan")}`, (f) => {
-    const por = f.modo.value === "porc", d = { nombre: f.nombre.value.trim(), implementacion: numero(f.implementacion.value), mensualidad: por ? null : numero(f.mensualidad.value), porcentaje_volumen: por ? Number(f.porcentaje.value) / 100 : null, umbral_facturacion: por ? numero(f.umbral.value) || null : null, nivel: Number(f.nivel.value), caracteristicas: f.car.value.trim() || null, activo: f.activo.checked };
+    const por = f.modo.value === "porc", d = { nombre: f.nombre.value.trim(), implementacion: 0, mensualidad: por ? null : numero(f.mensualidad.value), porcentaje_volumen: por ? Number(f.porcentaje.value) / 100 : null, umbral_facturacion: por ? numero(f.umbral.value) || null : null, nivel: Number(f.nivel.value), caracteristicas: f.car.value.trim() || null, activo: f.activo.checked };
+    if (!por) for (const m of [3, 6, 12]) { const x = Number(f[`d${m}`].value); if (!(x >= 0 && x <= 90)) throw new Error("El descuento va de 0 a 90."); d[`descuento_${m}`] = x; }
     if (!d.nombre) throw new Error("Escribe el nombre del plan."); if (por ? !(d.porcentaje_volumen > 0) : !d.mensualidad) throw new Error(por ? "Escribe el porcentaje." : "Escribe la mensualidad.");
     // Un mínimo nuevo aplica a los negocios que se registren desde hoy.
     if (minimo) { d.minimo_mensual = por ? numero(f.minimo.value) || null : null; if (d.minimo_mensual && !p?.minimo_mensual) d.minimo_desde = hoy; }

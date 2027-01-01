@@ -1,7 +1,8 @@
 /* ============================================================
-   ContaClub — pagar después de la primera vez: renovar el mes (planes con
-   mensualidad) o pagar la implementación opcional (Premium). El primer pago
-   vive en el asistente (empezar.html).
+   ContaClub — renovar el mes de un plan que ya se ha pagado antes. El
+   primer pago vive en el asistente (empezar.html). El nombre del archivo viene
+   de cuando también se cobraba la implementación; se dejó para no romper los
+   enlaces ya enviados.
 
    El comprobante va a la misma columna de siempre
    (contaclub_implementacion_comprobante_url) y el Admin lo aprueba a mano.
@@ -9,13 +10,15 @@
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
 import { comprimirImagen } from 'https://elclubdelagente.com/imagen.js';
 
+import { total, cada, periodo, periodosHtml } from './precios.js?v=1';
+
 const $ = (s) => document.querySelector(s);
 const nf = new Intl.NumberFormat("es-CO");
 const COP = (n) => "$" + nf.format(Math.round(n || 0));
 
 let _negocio = null;
 let _file = null;
-let _obligatorio = false;
+let _meses = 1;
 
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fecha = (f) => new Date(f + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
@@ -23,20 +26,21 @@ const fecha = (f) => new Date(f + "T12:00:00").toLocaleDateString("es-CO", { day
 // El vencimiento se lee aparte: si la migración de cobros todavía no se ha
 // corrido la columna no existe, y esta pantalla debe seguir funcionando.
 async function leerVencimiento(id) {
-  const { data } = await supabase.from("aliados").select("contaclub_pagado_hasta").eq("id", id).maybeSingle();
+  const { data } = await supabase.from("aliados").select("contaclub_pagado_hasta, contaclub_meses").eq("id", id).maybeSingle();
+  _meses = periodo(data?.contaclub_meses);
   return data?.contaclub_pagado_hasta || null;
 }
 
 async function cargar() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) { location.href = "login.html"; return; }
-  const { data: negocio } = await supabase.from("aliados").select("id, contaclub_plan_id, contaclub_activo, contaclub_implementacion_pagada, contaclub_implementacion_comprobante_url").eq("user_id", session.user.id).maybeSingle();
+  const { data: negocio } = await supabase.from("aliados").select("id, contaclub_plan_id, contaclub_activo").eq("user_id", session.user.id).maybeSingle();
   if (!negocio) { location.href = "login.html"; return; }
   _negocio = negocio;
 
   const [{ data: plan }, { data: config }, pagadoHasta] = await Promise.all([
     negocio.contaclub_plan_id
-      ? supabase.from("contaclub_planes").select("nombre, implementacion, mensualidad").eq("id", negocio.contaclub_plan_id).maybeSingle()
+      ? supabase.from("contaclub_planes").select("*").eq("id", negocio.contaclub_plan_id).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase.from("contaclub_config").select("*").eq("id", true).maybeSingle(),
     leerVencimiento(negocio.id),
@@ -48,39 +52,20 @@ async function cargar() {
     return;
   }
 
-  _obligatorio = plan.mensualidad != null;
-  if (!negocio.contaclub_activo && !pagadoHasta) { location.replace("empezar.html#pago"); return; }
-  // Una cuenta activa solo paga acá si tiene mensualidad por renovar, o
-  // (plan por %) una implementación opcional que todavía no ha pagado.
-  const yaAlDia = _obligatorio ? negocio.contaclub_activo && !pagadoHasta : negocio.contaclub_implementacion_pagada;
-  if (yaAlDia) { location.href = "dashboard.html"; return; }
+  // Por porcentaje de ventas no hay nada que pagar acá.
+  if (plan.mensualidad == null) { location.replace("dashboard.html"); return; }
+  if (!pagadoHasta) { location.replace("empezar.html#pago"); return; }
 
-  // La implementación se cobra una sola vez, junto con el primer mes.
-  const debeImpl = !negocio.contaclub_implementacion_pagada && (!_obligatorio || !pagadoHasta);
-  const monto = Number(plan.mensualidad || 0) + (debeImpl ? Number(plan.implementacion || 0) : 0);
-
-  // Plan variable (Premium) sin implementación que ofrecer -- nada que
-  // pagar todavía, entra directo (su cuenta ya nace activa).
-  if (!monto) { location.href = "dashboard.html"; return; }
-
-  $("#pi-monto").textContent = COP(monto);
-  if (pagadoHasta && _obligatorio) {
-    $("#pi-titulo").textContent = "Renueva tu plan";
-    $("#pi-sub").textContent = `Plan ${plan.nombre}, ${negocio.contaclub_activo ? "pagado hasta el" : "venció el"} ${fecha(pagadoHasta)}. Este pago suma un mes.`;
-    $("#pi-omitir-wrap").hidden = true;
-  } else {
-    $("#pi-titulo").textContent = "¿Lo configuramos por ti?";
-    $("#pi-sub").textContent = "Montamos tus productos, costos y fotos. Se paga una sola vez.";
-    $("#pi-omitir-wrap").hidden = false;
-  }
+  const ver = () => { $("#pi-monto").textContent = COP(total(plan, _meses)); $("#pi-cada").textContent = cada(_meses); };
+  $("#pi-periodos").innerHTML = periodosHtml(plan, _meses);
+  const botones = [...document.querySelectorAll("#pi-periodos [data-meses]")];
+  botones.forEach(b => b.addEventListener("click", () => { _meses = Number(b.dataset.meses); botones.forEach(x => x.setAttribute("aria-pressed", x === b)); ver(); }));
+  ver();
+  $("#pi-sub").textContent = `Plan ${plan.nombre}, ${negocio.contaclub_activo ? "pagado hasta el" : "venció el"} ${fecha(pagadoHasta)}. Lo que pagues se suma a esa fecha.`;
   $("#pi-cambiar").hidden = !!negocio.contaclub_activo;
 
   if (config?.llave_qr_url) { $("#pi-qr").src = config.llave_qr_url; $("#pi-qr-wrap").hidden = false; }
   if (config?.llave_pago) { $("#pi-llave").textContent = config.llave_pago; $("#pi-llave-wrap").hidden = false; }
-
-  if (negocio.contaclub_implementacion_comprobante_url && !pagadoHasta) {
-    $("#pi-btn").textContent = "Enviar otro comprobante";
-  }
 }
 cargar();
 
@@ -90,7 +75,6 @@ async function mostrarPlanes() {
   $("#pi-titulo").textContent = "Elige tu plan";
   $("#pi-sub").textContent = "Tus productos y tus cuentas se conservan.";
   $("#pi-pago").hidden = true;
-  $("#pi-omitir-wrap").hidden = true;
   const cont = $("#pi-planes");
   cont.hidden = false;
   cont.innerHTML = (planes || []).map(p => `<button type="button" class="plan" data-plan="${esc(p.id)}"><b>${esc(p.nombre)}</b><strong>${p.mensualidad != null ? `${COP(p.mensualidad)} al mes` : `${nf.format(Number((p.porcentaje_volumen * 100).toFixed(2)))}% de tus ventas`}</strong>${p.minimo_mensual ? `<small>Mínimo ${COP(p.minimo_mensual)} al mes</small>` : ""}</button>`).join("");
@@ -142,7 +126,7 @@ $("#pi-btn")?.addEventListener("click", async () => {
   }
   const comprobante_url = supabase.storage.from("contenido").getPublicUrl(path).data.publicUrl;
 
-  const { error } = await supabase.from("aliados").update({ contaclub_implementacion_comprobante_url: comprobante_url }).eq("id", _negocio.id);
+  const { error } = await supabase.from("aliados").update({ contaclub_meses: _meses, contaclub_implementacion_comprobante_url: comprobante_url }).eq("id", _negocio.id);
   btn.disabled = false;
   btn.textContent = "Enviar comprobante";
   if (error) {
@@ -150,10 +134,7 @@ $("#pi-btn")?.addEventListener("click", async () => {
     err.hidden = false;
     return;
   }
-  if (_obligatorio) {
-    $("#pi-exito-texto").textContent = "Apenas lo aprobemos, tu plan queda al día.";
-    $("#pi-exito-btn").hidden = !_negocio.contaclub_activo;
-  }
+  $("#pi-exito-btn").hidden = !_negocio.contaclub_activo;
   $("#pi-wrap").hidden = true;
   $("#pi-exito").hidden = false;
 });

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@800&family=Host+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="empezar.css?v=1">
+<link rel="stylesheet" href="empezar.css?v=2">
 </head>
 <body>
 <div class="asis acceso">
@@ -19,21 +19,21 @@
       <p class="falla" id="pi-error" role="alert" hidden></p>
       <div id="pi-planes" class="planes" hidden></div>
       <div id="pi-pago">
-        <div class="pagar"><div class="pagar__monto"><div><span>Total</span><br><strong id="pi-monto">—</strong></div><button type="button" class="enlace" id="pi-cambiar" hidden>Cambiar plan</button></div>
+        <div class="pagar"><div class="pagar__monto"><div><span>Total</span><br><strong id="pi-monto">—</strong><span> <span id="pi-cada"></span></span></div><button type="button" class="enlace" id="pi-cambiar" hidden>Cambiar plan</button></div>
+          <div id="pi-periodos"></div>
           <div class="pagar__logos"><img src="marca/pagos/nequi.svg" alt="Nequi"><img src="marca/pagos/bancolombia.svg" alt="Bancolombia"><img src="marca/pagos/bre-b.png" alt="Bre-B"></div>
           <div class="llave" id="pi-llave-wrap" hidden><div><small>Llave para pagar</small><b id="pi-llave"></b></div><button type="button" class="btn btn--linea" id="pi-copiar">Copiar</button></div>
           <div id="pi-qr-wrap" hidden><img class="pagar__qr" id="pi-qr" alt="Código QR para pagar"></div></div>
         <label class="soltar" style="margin-bottom:18px"><input class="oculto" type="file" id="pi-comprobante" accept="image/*,application/pdf"><span class="soltar__mini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg></span><span><b id="pi-archivo">Sube el comprobante</b><small>Foto, captura o PDF</small></span></label>
         <button type="button" class="btn btn--naranja btn--ancho" id="pi-btn">Enviar comprobante</button>
-      </div>
-      <p class="otra" id="pi-omitir-wrap" hidden><a href="dashboard.html">Ahora no, ir a mi panel</a></p></div>
-      <div id="pi-exito" hidden><h1>Recibimos tu comprobante</h1><p class="bajada" id="pi-exito-texto">Lo revisamos y te escribimos para empezar.</p><a href="dashboard.html" class="btn btn--naranja" id="pi-exito-btn">Ir a mi panel</a></div>
+      </div></div>
+      <div id="pi-exito" hidden><h1>Recibimos tu comprobante</h1><p class="bajada" id="pi-exito-texto">Apenas lo aprobemos, tu plan queda al día.</p><a href="dashboard.html" class="btn btn--naranja" id="pi-exito-btn">Ir a mi panel</a></div>
     </div></div>
   </main>
   <section class="tarima" aria-hidden="true"><div class="tarima__luz"></div><div class="tel"><div class="tel__pantalla" data-estilo="vitrina"><i class="tel__isla"></i><div class="cab"><span class="cab__logo"></span><b></b></div><div class="lienzo"></div></div></div></section>
 </div>
 <script src="negocios.js?v=1"></script>
 <script src="acceso.js?v=1"></script>
-<script type="module" src="pagar-implementacion.js?v=4"></script>
+<script type="module" src="pagar-implementacion.js?v=5"></script>
 </body>
 </html>
