@@ -90,3 +90,6 @@
   .cj { grid-template-columns: 1fr; padding: 24px 20px; } .cj__btn > * { flex: 1; } .dias a { width: 100%; justify-content: center; } .ven__pie > * { flex: 1; } .ven form { padding: 22px 20px; } .pre__barra .cfg-input { max-width: none; } .eq__link { padding: 20px; } .eq__link .cj__btn { width: 100%; }
   .fil--inv li { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; } .fil--inv .eti { justify-self: end; } .fil--inv li > span { grid-row: 1; } .fil--inv .eti { grid-row: 1; grid-column: 2; } .fil--inv strong { text-align: left; grid-row: 2; grid-column: 1; } .fil--inv .btn { grid-column: 2; grid-row: 2; }
 }
+
+/* Inventario por talla y color (la cuadrícula es de variantes.css) */
+.inv-que { font-weight: 600; margin: 0 0 4px; } .ven .va-fila input { width: 100%; text-align: center; padding-inline: 4px; } .ven .va-fila small { display: block; text-align: center; font-size: 13px; margin-top: 4px; color: var(--tinta-60); } .ven .va-fila small.es-cero { color: #B23B1E; font-weight: 600; } .ven .va-fila + .ven__campo { margin-top: 12px; }

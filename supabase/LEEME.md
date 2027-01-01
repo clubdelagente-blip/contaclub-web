@@ -71,3 +71,15 @@ así que no aparece en los ingresos.
 
 El valor se calcula en `contaclub_total`; `precios.js` repite la cuenta para
 mostrarla. Si cambia una, cambia la otra.
+
+## Tallas y colores
+
+`07_tallas.sql`, también en ContaClub y después del 06 (si se repite el 06, hay
+que repetir este). Se puede correr antes de publicar: sin el código nuevo no
+cambia nada, y el código nuevo sin este SQL solo esconde la opción.
+
+- `negocio_carta_productos.variantes` = `[{id, talla, color, n}]`.
+  `stock_cantidad` es siempre la suma; la calcula la base.
+- Cada renglón del pedido lleva `variante` (el id). La base valida que quede y la
+  descuenta al entrar el pedido, sin importar de dónde venga. Al cancelar vuelve.
+- Inventario usa `contaclub_variantes_mover`.

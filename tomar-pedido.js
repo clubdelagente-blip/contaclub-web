@@ -11,6 +11,7 @@
             enviar(pedido) => { total }, alTerminar(), cerrar() }
    ============================================================ */
 import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
+import { variantesDe, elegirVariante, nombreVariante } from 'https://elclubdelagente.com/variantes.js?v=1';
 
 const $ = (s, r) => r.querySelector(s), $$ = (s, r) => [...r.querySelectorAll(s)];
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -81,7 +82,7 @@ export function crearPedido(host, cfg) {
     const extra = (k, t, campos) => abierto[k] ? campos : `<button type="button" class="pos__mas" data-abre="${k}">+ ${t}</button>`;
     lado.innerHTML = `<header><div><h2>${m ? esc(m.nombre) : d?.mesas.length ? "Mostrador" : venta() ? "Venta" : "Pedido"}</h2>${debe ? `<p>Ya debe ${COP(debe)}</p>` : ""}</div>${n ? `<button type="button" class="pos__link" data-a="vaciar">Vaciar</button>` : ""}<button type="button" class="pos__x pos__baja" data-a="tapar" aria-label="Seguir agregando">${X}</button></header>
       ${n ? `<ul class="pos__lin">${cuenta.map((x, i) => `<li data-c="${x.c}"><div><b>${esc(x.nombre)}</b>${x.det ? `<small>${esc(x.det)}</small>` : ""}<small>${COP(x.precio)}${x.n > 1 ? " c/u" : ""}</small></div><div class="pos__mm"><button type="button" data-menos="${i}" aria-label="Quitar uno de ${esc(x.nombre)}">−</button><output>${x.n}</output><button type="button" data-mas="${i}" aria-label="Agregar uno de ${esc(x.nombre)}">+</button></div><strong>${COP(x.precio * x.n)}</strong></li>`).join("")}</ul>
-        <div class="pos__extras">${extra("nota", "Nota", `<label><span>Nota</span><input name="nota" maxlength="200" autocomplete="off" placeholder="Sin cebolla" value="${esc(nota)}"></label>`)}${extra("cliente", "Cliente", `<label><span>Nombre del cliente</span><input name="cliente" maxlength="60" autocomplete="off" value="${esc(cliente)}"></label>${cfg.whatsapp ? `<label><span>WhatsApp, para sus sellos</span><input name="wa" type="tel" inputmode="numeric" maxlength="16" autocomplete="off" value="${esc(wa)}"></label>` : ""}`)}</div>`
+        <div class="pos__extras">${extra("nota", "Nota", `<label><span>Nota</span><input name="nota" maxlength="200" autocomplete="off" placeholder="${venta() ? "Para regalo" : "Sin cebolla"}" value="${esc(nota)}"></label>`)}${extra("cliente", "Cliente", `<label><span>Nombre del cliente</span><input name="cliente" maxlength="60" autocomplete="off" value="${esc(cliente)}"></label>${cfg.whatsapp ? `<label><span>WhatsApp, para sus sellos</span><input name="wa" type="tel" inputmode="numeric" maxlength="16" autocomplete="off" value="${esc(wa)}"></label>` : ""}`)}</div>`
       : `<div class="pos__vacia">${PLATO}<p>Toca ${voz().cosa === "servicio" ? "un servicio" : "un producto"} para agregarlo</p></div>`}
       <footer><div class="pos__total"><span>Total</span><strong>${COP(total())}</strong></div>${!cfg.cobra || m ? `<button type="button" class="pos__b pos__b--n" data-a="enviar" ${n ? "" : "disabled"}>${m ? `Enviar a ${esc(m.nombre)}` : "Enviar pedido"}</button>${cfg.cobra && cfg.cobraMesa && n ? `<button type="button" class="pos__b" data-a="cobrar">Ya pagó, cobrar</button>` : ""}` : `<button type="button" class="pos__b pos__b--n" data-a="cobrar" ${n ? "" : "disabled"}>Cobrar</button>${n ? `<button type="button" class="pos__b" data-a="enviar">Enviar y cobrar después</button>` : ""}`}</footer>`;
     const u = $(".pos__lin", lado); if (u) u.scrollTop = y;
@@ -90,23 +91,26 @@ export function crearPedido(host, cfg) {
   function pintar() { if (!d) return; input.placeholder = `Buscar ${voz().cosas}`; pintarMesas(); pintarCats(); pintarProds(); pintarCuenta(); }
 
   /* ---------- Armar la cuenta ---------- */
-  function sumar(p, ops = [], n = 1) {
-    const clave = p.id + ops.map(o => o.id).join(), ya = cuenta.find(x => x.clave === clave);
-    if (ya) ya.n += n; else cuenta.push({ clave, id: p.id, c: color(p.categoria), nombre: p.nombre, precio: Number(p.precio) + ops.reduce((s, o) => s + Number(o.precio || 0), 0), n, opciones: ops.map(o => o.id), det: ops.map(o => o.nombre).join(", ") });
+  const llevaVar = (id) => cuenta.filter(x => x.variante === id).reduce((s, x) => s + x.n, 0);
+  function sumar(p, ops = [], n = 1, va = null) {
+    const clave = p.id + (va?.id || "") + ops.map(o => o.id).join(), ya = cuenta.find(x => x.clave === clave);
+    if (ya) ya.n += n; else cuenta.push({ clave, id: p.id, c: color(p.categoria), nombre: p.nombre, precio: Number(p.precio) + ops.reduce((s, o) => s + Number(o.precio || 0), 0), n, variante: va?.id, opciones: ops.map(o => o.id), det: [va && nombreVariante(va), ...ops.map(o => o.nombre)].filter(Boolean).join(", ") });
     fin = null; pintarUna(p.id); pintarCuenta(); const u = $(".pos__lin", lado); if (u && !ya) u.scrollTop = u.scrollHeight; $(".pos__barra", host).animate?.([{ transform: "scale(1.03)" }, { transform: "none" }], 180);
   }
   function restar(i) { const x = cuenta[i]; x.n--; if (!x.n) cuenta.splice(i, 1); pintarUna(x.id); pintarCuenta(); if (!cuenta.length) host.classList.remove("es-abierta"); }
   function tocar(p) {
     if (!cabe(p)) { avisar(`Solo quedan ${p.quedan}`); return; }
-    const gs = gruposDe(p); if (!gs.length) { sumar(p); return; }
+    const gs = gruposDe(p), vs = variantesDe(p); if (!gs.length && !vs) { sumar(p); return; }
     let n = 1;
-    ven.innerHTML = `<form novalidate>${esFoto(p.foto) ? `<img class="pos__foto" src="${esc(p.foto)}" alt="">` : ""}<h2>${esc(p.nombre)}</h2><p class="pos__pre">${COP(p.precio)}</p>${gs.map((g, i) => `<fieldset><legend>${esc(g.nombre)} <small>${g.unica ? "Elige una" : "Opcional"}</small></legend><div class="pos__ops">${g.opciones.map(o => `<label><input type="${g.unica ? "radio" : "checkbox"}" name="g${i}" value="${esc(o.id)}"><span>${esc(o.nombre)}${Number(o.precio) ? `<small>+ ${COP(o.precio)}</small>` : ""}</span></label>`).join("")}</div></fieldset>`).join("")}
+    ven.innerHTML = `<form novalidate>${esFoto(p.foto) ? `<img class="pos__foto" src="${esc(p.foto)}" alt="">` : ""}<h2>${esc(p.nombre)}</h2><p class="pos__pre">${COP(p.precio)}</p><div data-va-aqui></div>${gs.map((g, i) => `<fieldset><legend>${esc(g.nombre)} <small>${g.unica ? "Elige una" : "Opcional"}</small></legend><div class="pos__ops">${g.opciones.map(o => `<label><input type="${g.unica ? "radio" : "checkbox"}" name="g${i}" value="${esc(o.id)}"><span>${esc(o.nombre)}${Number(o.precio) ? `<small>+ ${COP(o.precio)}</small>` : ""}</span></label>`).join("")}</div></fieldset>`).join("")}
       <p class="pos__mal" role="alert" hidden></p><div class="pos__pies"><div class="pos__mm"><button type="button" data-d="-1" aria-label="Uno menos">−</button><output>1</output><button type="button" data-d="1" aria-label="Uno más">+</button></div><button class="pos__b pos__b--n"></button></div></form>`;
     const f = $("form", ven), elegidas = () => $$("input:checked", f).map(x => gs.flatMap(g => g.opciones).find(o => o.id === x.value));
+    const va = vs && elegirVariante($("[data-va-aqui]", f), vs, { lleva: llevaVar, alCambiar: () => { $(".pos__mal", f).hidden = true; n = Math.max(1, Math.min(n, va.libres() || 1)); cuanto(); } });
+    const mal = (t) => { const m = $(".pos__mal", f); m.textContent = t; m.hidden = false; m.scrollIntoView({ block: "nearest" }); };
     const cuanto = () => { $("output", f).textContent = n; $(".pos__b", f).textContent = `Agregar ${COP((Number(p.precio) + elegidas().reduce((s, o) => s + Number(o.precio || 0), 0)) * n)}`; };
     f.onchange = () => { $(".pos__mal", f).hidden = true; cuanto(); };
-    $$("[data-d]", f).forEach(b => b.onclick = () => { const v = n + Number(b.dataset.d); if (v < 1) return; if (p.quedan !== null && lleva(p.id) + v > p.quedan) { avisar(`Solo quedan ${p.quedan}`); return; } n = v; cuanto(); });
-    f.onsubmit = (e) => { e.preventDefault(); const falta = gs.find((g, i) => g.unica && !$(`[name=g${i}]:checked`, f)); if (falta) { const m = $(".pos__mal", f); m.textContent = `Falta elegir: ${falta.nombre}`; m.hidden = false; m.scrollIntoView({ block: "nearest" }); return; } const ops = elegidas(); ven.close(); sumar(p, ops, n); };
+    $$("[data-d]", f).forEach(b => b.onclick = () => { const v = n + Number(b.dataset.d); if (v < 1) return; if (va) { if (!va.elegida()) { mal(`Primero elige ${va.falta()}`); return; } if (v > va.libres()) { avisar(va.libres() === 1 ? "Solo queda 1" : `Solo quedan ${va.libres()}`); return; } } else if (p.quedan !== null && lleva(p.id) + v > p.quedan) { avisar(`Solo quedan ${p.quedan}`); return; } n = v; cuanto(); });
+    f.onsubmit = (e) => { e.preventDefault(); if (va && !va.elegida()) { mal(`Elige ${va.falta()}`); return; } const falta = gs.find((g, i) => g.unica && !$(`[name=g${i}]:checked`, f)); if (falta) { mal(`Falta elegir: ${falta.nombre}`); return; } const ops = elegidas(), cual = va?.elegida(); ven.close(); sumar(p, ops, n, cual); };
     cuanto(); ven.showModal();
   }
 
@@ -134,7 +138,7 @@ export function crearPedido(host, cfg) {
     if (ocupado || !cuenta.length) return; ocupado = true; const texto = boton.textContent; boton.disabled = true; boton.textContent = "Guardando…";
     const m = laMesa(), t = total();
     try {
-      const r = await cfg.enviar({ items: cuenta.map(x => ({ id: x.id, nombre: x.nombre, precio: x.precio, cantidad: x.n, opciones: x.opciones })), total: t, nota: nota.trim() || null, cliente: cliente.trim() || null, whatsapp: wa.replace(/\D/g, "") || null, mesa: m || null, metodo });
+      const r = await cfg.enviar({ items: cuenta.map(x => ({ id: x.id, nombre: x.nombre, precio: x.precio, cantidad: x.n, opciones: x.opciones, variante: x.variante })), total: t, nota: nota.trim() || null, cliente: cliente.trim() || null, whatsapp: wa.replace(/\D/g, "") || null, mesa: m || null, metodo });
       const q = Number(r?.total ?? t);
       // Si cambió un precio mientras tanto, manda el total que guardó la base.
       fin = { titulo: metodo ? venta() ? "Venta cobrada" : "Pedido cobrado" : m ? `Enviado a ${m.nombre}` : "Pedido enviado", texto: q === t ? COP(q) : `El total quedó en ${COP(q)}. Un precio cambió.`, vueltas: recibido ? recibido - q : 0 };
@@ -157,7 +161,7 @@ export function crearPedido(host, cfg) {
     else if (x.quita) restar(cuenta.findLastIndex(c => c.id === x.quita));
     else if (x.mesa !== undefined) { mesa = x.mesa; fin = null; pintarMesas(); pintarCuenta(); }
     else if (x.cat !== undefined) { cat = x.cat; buscar = input.value = ""; pintarCats(); pintarProds(); prods.scrollTop = 0; }
-    else if (x.menos) restar(+x.menos); else if (x.mas) { const c = cuenta[+x.mas], p = d.productos.find(q => q.id === c.id); if (p && !cabe(p)) avisar(`Solo quedan ${p.quedan}`); else { c.n++; pintarUna(c.id); pintarCuenta(); } }
+    else if (x.menos) restar(+x.menos); else if (x.mas) { const c = cuenta[+x.mas], p = d.productos.find(q => q.id === c.id), v = c.variante && variantesDe(p)?.find(y => y.id === c.variante); if (v && llevaVar(v.id) >= v.n) avisar(`Solo ${v.n === 1 ? "queda 1" : `quedan ${v.n}`} en ${nombreVariante(v)}`); else if (p && !cabe(p)) avisar(`Solo quedan ${p.quedan}`); else { c.n++; pintarUna(c.id); pintarCuenta(); } }
     else if (x.abre) { abierto[x.abre] = true; pintarCuenta(); $(`[name=${x.abre}]`, lado)?.focus(); }
   });
   input.addEventListener("input", () => { buscar = input.value; if (d) { pintarCats(); pintarProds(); prods.scrollTop = 0; } });

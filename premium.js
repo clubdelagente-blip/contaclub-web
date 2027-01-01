@@ -6,6 +6,7 @@
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
 import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
+import { variantesDe, nombreVariante, acabadas } from 'https://elclubdelagente.com/variantes.js?v=1';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -71,11 +72,12 @@ async function verCaja() {
 
 /* ---------- Inventario ---------- */
 const cosas = () => [
-  ...(tipo.familia === "servicio" ? [] : d.productos.map(p => ({ id: p.id, insumo: false, nombre: p.nombre, hay: p.stock_activo ? Number(p.stock_cantidad || 0) : null, aviso: p.stock_aviso, unidad: "unidades", foto: p.imagen_url }))),
+  ...(tipo.familia === "servicio" ? [] : d.productos.map(p => ({ id: p.id, insumo: false, nombre: p.nombre, hay: p.stock_activo ? Number(p.stock_cantidad || 0) : null, aviso: p.stock_aviso, unidad: "unidades", foto: p.imagen_url, variantes: variantesDe(p), faltan: acabadas(p) }))),
   ...(d.insumos || []).map(i => ({ id: i.id, insumo: true, nombre: i.nombre, hay: i.existencia == null ? null : Number(i.existencia), aviso: i.aviso_en, unidad: UNIDAD[i.unidad] || i.unidad || "unidades" })),
 ];
-const poco = (x) => x.hay !== null && x.hay <= Number(x.aviso ?? (x.insumo ? 0 : 3));
-const eti = (x) => x.hay <= 0 ? `<b class="eti eti--r">Se acabó</b>` : poco(x) ? `<b class="eti eti--a">Queda poco</b>` : "";
+const poco = (x) => x.hay !== null && (x.faltan?.length > 0 || x.hay <= Number(x.aviso ?? (x.insumo ? 0 : 3)));
+const sinTallas = (x) => `${x.faltan.slice(0, 3).map(nombreVariante).join(" · ")}${x.faltan.length > 3 ? ` y ${x.faltan.length - 3} más` : ""}`;
+const eti = (x) => x.hay <= 0 ? `<b class="eti eti--r">Se acabó</b>` : x.faltan?.length ? `<b class="eti eti--a">Incompleto</b>` : poco(x) ? `<b class="eti eti--a">Queda poco</b>` : "";
 const hayDe = (x) => `${cant(x.hay)} ${x.hay === 1 && x.unidad === "unidades" ? "unidad" : x.unidad}`;
 async function verMovs() {
   const { data } = await supabase.from("contaclub_inventario_movs").select("*").eq("negocio_id", d.negocioId).order("en", { ascending: false }).limit(30);
@@ -84,7 +86,7 @@ async function verMovs() {
 function pintarInventario() {
   const l = cosas(), q = buscar.trim().toLowerCase(), pasa = (x) => !q || x.nombre.toLowerCase().includes(q), cuento = l.filter(x => x.hay !== null && pasa(x)).sort((a, b) => poco(b) - poco(a) || a.nombre.localeCompare(b.nombre, "es")), sin = l.filter(x => x.hay === null && pasa(x));
   const nombres = tipo.familia === "servicio" ? "lo que gastas en cada servicio" : tipo.familia === "comercio" ? "tu mercancía" : "tus productos e insumos";
-  const fila = (x) => `<li><span><b>${esc(x.nombre)}</b><small>${x.insumo ? "Insumo" : tipo.voz.cosa === "servicio" ? "Servicio" : "Producto"}${x.aviso != null ? `, avisa en ${cant(x.aviso)}` : ""}</small></span>${eti(x)}<strong>${hayDe(x)}</strong><button type="button" class="btn" data-inv="${x.id}">Ajustar</button></li>`;
+  const fila = (x) => `<li><span><b>${esc(x.nombre)}</b><small>${x.insumo ? "Insumo" : tipo.voz.cosa === "servicio" ? "Servicio" : "Producto"}${x.aviso != null ? `, avisa en ${cant(x.aviso)}` : ""}${x.hay > 0 && x.faltan?.length ? `. Se acabó ${esc(sinTallas(x))}` : ""}</small></span>${eti(x)}<strong>${hayDe(x)}</strong><button type="button" class="btn" data-inv="${x.id}">Ajustar</button></li>`;
   $("#contasub-inventario").innerHTML = `<div class="pre">
     ${l.length ? `<div class="pre__barra"><input class="cfg-input" id="inv-buscar" type="search" placeholder="Buscar" aria-label="Buscar en el inventario" value="${esc(buscar)}"></div>` : ""}
     <section class="ini-caja"><header><h2>Lo que tienes</h2></header>${cuento.length ? `<ul class="fil fil--inv">${cuento.map(fila).join("")}</ul>` : `<p class="ini-nada">${!l.length ? `Primero agrega ${nombres}. Después aquí dices cuánto hay y se descuenta con cada venta.` : q ? "Nada coincide con esa búsqueda." : `Todavía no estás contando nada. Elige abajo por dónde empezar: desde ahí se descuenta solo con cada venta.`}</p>`}</section>
@@ -95,7 +97,25 @@ function pintarInventario() {
   $$("[data-inv]", caja).forEach(x => x.onclick = () => ajustar(l.find(y => y.id === x.dataset.inv)));
   const n = l.filter(poco).length, ico = $('[data-contasub="inventario"]'); ico.dataset.n = n || ""; ico.classList.toggle("con-n", !!n);
 }
+// Con tallas se dice de cada una: cuáles llegaron, cuáles se perdieron o cuántas hay.
+function ajustarTallas(x) {
+  const grupos = [...new Set(x.variantes.map(v => v.color || ""))];
+  ventana(`<h2>${esc(x.nombre)}</h2><p>Ahora hay ${hayDe(x)}.</p>
+    <fieldset class="ven__modos"><legend class="solo-lector">¿Qué pasó?</legend>${[["llego", "Llegó más"], ["perdida", "Se perdió"], ["conteo", "Lo conté"]].map(([v, t], i) => `<label><input type="radio" name="motivo" value="${v}" ${i ? "" : "checked"}><span>${t}</span></label>`).join("")}</fieldset>
+    <p class="inv-que" data-que>¿Cuántas llegaron? Llena solo las que cambian.</p>
+    ${grupos.map(c => `<div class="va-fila">${c ? `<b>${esc(c)}</b>` : ""}<div>${x.variantes.filter(v => (v.color || "") === c).map(v => `<label><span>${esc(v.talla || "Cantidad")}</span><input class="cfg-input" data-v="${esc(v.id)}" type="text" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="${esc(nombreVariante(v))}, hay ${v.n}"><small class="${v.n > 0 ? "" : "es-cero"}">${v.n > 0 ? `Hay ${cant(v.n)}` : "Se acabó"}</small></label>`).join("")}</div></div>`).join("")}
+    ${campo("Avísame cuando queden", `<input name="aviso" type="number" min="0" step="1" inputmode="numeric" value="${x.aviso ?? ""}">`, "en total")}`, "Guardar", async (f) => {
+    const aviso2 = decimal(f.aviso.value), cuantas = Object.fromEntries($$("[data-v]", f).filter(i => i.value !== "").map(i => [i.dataset.v, parseInt(i.value)]));
+    if (aviso2 !== null && !(Number.isInteger(aviso2) && aviso2 >= 0)) throw new Error("Escribe una cantidad válida.");
+    if (!Object.keys(cuantas).length && aviso2 === (x.aviso ?? null)) throw new Error("Escribe al menos una cantidad.");
+    await rpc("contaclub_variantes_mover", { p_negocio: d.negocioId, p_id: x.id, p_motivo: f.motivo.value, p_cantidades: cuantas, p_aviso: aviso2 });
+    aviso("Inventario actualizado"); d.recargar(); verMovs();
+  });
+  $$("[data-v]", ven).forEach(i => i.oninput = () => { i.value = i.value.replace(/\D/g, ""); });
+  $$("[name=motivo]", ven).forEach(r => r.onchange = () => { $("[data-que]", ven).textContent = { llego: "¿Cuántas llegaron? Llena solo las que cambian.", perdida: "¿Cuántas se perdieron? Llena solo las que cambian.", conteo: "¿Cuántas hay? Llena solo las que contaste." }[r.value]; });
+}
 function ajustar(x) {
+  if (x.variantes) { ajustarTallas(x); return; }
   const nuevo = x.hay === null, paso = x.insumo ? "any" : "1";
   ventana(`<h2>${esc(x.nombre)}</h2><p>${nuevo ? "Cuéntalo una vez. Después se descuenta solo con cada venta." : `Ahora hay ${hayDe(x)}.`}</p>
     ${nuevo ? "" : `<fieldset class="ven__modos"><legend class="solo-lector">¿Qué pasó?</legend>${[["llego", "Llegó más"], ["perdida", "Se perdió"], ["conteo", "Lo conté"]].map(([v, t], i) => `<label><input type="radio" name="motivo" value="${v}" ${i ? "" : "checked"}><span>${t}</span></label>`).join("")}</fieldset>`}

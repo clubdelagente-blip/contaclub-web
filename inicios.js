@@ -58,7 +58,10 @@ const mesasDe = (d, r) => [...d.mesas].map(m => {
 });
 const promedio = (r) => r.ventas.length ? COP(suma(r.ventas, i => i.monto) / r.ventas.length) : "—";
 const unidades = (l) => suma(l, i => suma(Array.isArray(i.items) ? i.items : [], x => x.cantidad));
-const contado = (p) => p.stock_activo ? Number(p.stock_cantidad || 0) : null, bajo = (p) => contado(p) !== null && contado(p) <= Number(p.stock_aviso ?? 3);
+const contado = (p) => p.stock_activo ? Number(p.stock_cantidad || 0) : null, bajo = (p) => contado(p) !== null && (sinTalla(p).length > 0 || contado(p) <= Number(p.stock_aviso ?? 3));
+// Las tallas y colores que se acabaron: hay camisetas, pero no en M.
+const sinTalla = (p) => (Array.isArray(p.variantes) ? p.variantes : []).filter(v => !(Number(v.n) > 0)).map(v => [v.talla, v.color].filter(Boolean).join(", "));
+const falta = (p) => { const l = sinTalla(p); return `Se acabó ${l.slice(0, 2).join(" · ")}${l.length > 2 ? ` y ${l.length - 2} más` : ""}`; };
 
 /** Los números que van al lado de lo vendido hoy. */
 export function datosHoy(clase, d) {
@@ -113,8 +116,8 @@ function reponer(d, r) {
   const con = d.productos.filter(p => p.stock_activo), va = d.nivel >= 3 ? "inventario" : "carta";
   if (!con.length) return bloque("Toca volver a comprar", nada("Di cuántas unidades tienes de cada producto y aquí te avisamos qué se está acabando.", va, "Contar mis productos"), { clase: "es-stock" });
   const l = con.map(p => { const v = r.vendido.get(p.id)?.n || 0, hay = contado(p); return { p, hay, v, dura: v ? hay / (v / r.dias) : Infinity }; }).filter(x => bajo(x.p) || (r.dias >= 7 && x.dura < 7)).sort((a, b) => a.hay - b.hay || a.dura - b.dura);
-  const dice = (x) => x.hay <= 0 ? "Se acabó" : r.dias >= 7 && x.dura < 30 ? (x.dura < 1 ? "Alcanza para hoy" : `Alcanza para ${uno(Math.floor(x.dura), "día", "días")}`) : "Queda poco";
-  return bloque("Toca volver a comprar", l.length ? `<ul class="tp-prod">${l.slice(0, 5).map(x => `<li>${foto(x.p.imagen_url, x.p.nombre)}<span><b>${esc(x.p.nombre)}</b><small class="${x.hay <= 0 ? "es-cero" : ""}">${dice(x)}</small></span><strong>${num(x.hay)}<small>${x.hay === 1 ? "queda" : "quedan"}</small></strong></li>`).join("")}</ul>${l.length > 5 ? `<p class="ini-nada">Y ${l.length - 5} más.</p>` : ""}` : nada("Por ahora no te falta nada."), { ver: va, t: "Ver inventario", clase: "es-stock" });
+  const dice = (x) => x.hay <= 0 ? "Se acabó" : sinTalla(x.p).length ? esc(falta(x.p)) : r.dias >= 7 && x.dura < 30 ? (x.dura < 1 ? "Alcanza para hoy" : `Alcanza para ${uno(Math.floor(x.dura), "día", "días")}`) : "Queda poco";
+  return bloque("Toca volver a comprar", l.length ? `<ul class="tp-prod">${l.slice(0, 5).map(x => `<li>${foto(x.p.imagen_url, x.p.nombre)}<span><b>${esc(x.p.nombre)}</b><small class="${x.hay <= 0 || sinTalla(x.p).length ? "es-cero" : ""}">${dice(x)}</small></span><strong>${num(x.hay)}<small>${x.hay === 1 ? "queda" : "quedan"}</small></strong></li>`).join("")}</ul>${l.length > 5 ? `<p class="ini-nada">Y ${l.length - 5} más.</p>` : ""}` : nada("Por ahora no te falta nada."), { ver: va, t: "Ver inventario", clase: "es-stock" });
 }
 function masVendido(r, titulo, palabra) {
   const l = r.top.slice(0, 5), tope = l[0]?.n || 1;

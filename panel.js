@@ -6,8 +6,8 @@
    nada. La configuración guiada vive en empezar.html.
    ============================================================ */
 import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
-import { abrirPedido, refrescarPedido } from './tomar-pedido.js?v=2';
-import { claseDe, ordenarMenu, vendeSinPedido, datosHoy, bloquesDe } from './inicios.js?v=1';
+import { abrirPedido, refrescarPedido } from './tomar-pedido.js?v=3';
+import { claseDe, ordenarMenu, vendeSinPedido, datosHoy, bloquesDe } from './inicios.js?v=2';
 
 // dashboard.js abre esta pantalla en "Nuevo pedido" y la pone al día.
 // mesaPedida: la mesa que se tocó en Inicio.

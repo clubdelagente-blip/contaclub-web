@@ -6,7 +6,7 @@
    carta y los pedidos del día. Los precios los pone la base.
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
-import { crearPedido } from './tomar-pedido.js?v=2';
+import { crearPedido } from './tomar-pedido.js?v=3';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -139,8 +139,9 @@ function cobrar(cuanto, fn) {
   $$("[data-m]", f).forEach(b => b.onclick = () => f.enviar(() => fn(b.dataset.m)));
 }
 async function enviar(x) {
-  const r = await mia("contaclub_equipo_pedir", { p_items: x.items.map(i => ({ id: i.id, cantidad: i.cantidad, opciones: i.opciones })), p_nota: x.nota, p_mesa: x.mesa?.id || null, p_cliente: x.cliente, p_metodo: x.metodo });
-  traer(); mia("contaclub_equipo_carta").then(c => { carta = c; toma?.datos(c); }).catch(() => {});   // lo que queda ya cambió
+  const verCarta = () => mia("contaclub_equipo_carta").then(c => { carta = c; toma?.datos(c); }).catch(() => {});
+  const r = await mia("contaclub_equipo_pedir", { p_items: x.items.map(i => ({ id: i.id, cantidad: i.cantidad, opciones: i.opciones, ...(i.variante ? { variante: i.variante } : {}) })), p_nota: x.nota, p_mesa: x.mesa?.id || null, p_cliente: x.cliente, p_metodo: x.metodo }).catch(e => { if (!e.fuera) verCarta(); throw e; });
+  traer(); verCarta();   // lo que queda ya cambió
   return r;
 }
 const plata = (n, t) => `<label class="campo"><span>${t}</span><input name="${n}" data-plata inputmode="numeric" autocomplete="off"></label>`;
