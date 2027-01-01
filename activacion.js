@@ -7,11 +7,15 @@
    (pagar-implementacion.js). Un plan sin mensualidad fija (Premium, %
    variable) no tiene nada que cobrar de entrada -- nace activa; su
    implementación sigue siendo opcional.
+
+   Esto es solo la intención: el que manda es el trigger
+   contaclub_proteger_cobro (supabase/01_cobros.sql), que recalcula lo mismo
+   en la base sin creerle al navegador.
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
 
 export async function calcularActivoInicial(planId) {
-  if (!planId) return true; // sin plan elegido todavía, nada que bloquear
+  if (!planId) return false; // sin plan: lo elige en pagar-implementacion.html
   const { data: plan } = await supabase.from("contaclub_planes").select("mensualidad").eq("id", planId).maybeSingle();
-  return plan?.mensualidad == null;
+  return !!plan && plan.mensualidad == null;
 }

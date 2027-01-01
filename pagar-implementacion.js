@@ -17,7 +17,7 @@
    y activa la cuenta (o marca "implementación pagada", para Premium)
    manualmente desde su panel.
    ============================================================ */
-import { supabase } from 'https://elclubdelagente.com/supabase.js';
+import { supabase, SUPABASE_URL } from 'https://elclubdelagente.com/supabase.js';
 import { comprimirImagen } from 'https://elclubdelagente.com/imagen.js';
 
 const $ = (s) => document.querySelector(s);
@@ -28,6 +28,16 @@ let _negocio = null;
 let _file = null;
 let _obligatorio = false;
 
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fecha = (f) => new Date(f + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
+
+// El vencimiento se lee aparte: si la migración de cobros todavía no se ha
+// corrido la columna no existe, y esta pantalla debe seguir funcionando.
+async function leerVencimiento(id) {
+  const { data } = await supabase.from("aliados").select("contaclub_pagado_hasta").eq("id", id).maybeSingle();
+  return data?.contaclub_pagado_hasta || null;
+}
+
 async function cargar() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) { location.href = "login.html"; return; }
@@ -35,42 +45,150 @@ async function cargar() {
   if (!negocio) { location.href = "login.html"; return; }
   _negocio = negocio;
 
-  // Ya está todo pagado/activo -- este paso ya no aplica.
-  if (negocio.contaclub_implementacion_pagada || negocio.contaclub_activo) { location.href = "dashboard.html"; return; }
+  // Volviendo de Wompi: se espera a que llegue la confirmación.
+  const ref = new URL(location.href).searchParams.get("ref");
+  if (ref) { esperarPago(ref); return; }
 
-  const [{ data: plan }, { data: config }] = await Promise.all([
+  const [{ data: plan }, { data: config }, pagadoHasta] = await Promise.all([
     negocio.contaclub_plan_id
       ? supabase.from("contaclub_planes").select("nombre, implementacion, mensualidad").eq("id", negocio.contaclub_plan_id).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase.from("contaclub_config").select("*").eq("id", true).maybeSingle(),
+    leerVencimiento(negocio.id),
   ]);
 
-  _obligatorio = plan?.mensualidad != null;
-  const monto = _obligatorio ? Number(plan.mensualidad) + Number(plan.implementacion || 0) : Number(plan?.implementacion || 0);
+  if (!plan) {
+    if (negocio.contaclub_activo) { location.href = "dashboard.html"; return; }
+    await mostrarPlanes();
+    return;
+  }
+
+  _obligatorio = plan.mensualidad != null;
+  // Una cuenta activa solo paga acá si tiene mensualidad por renovar, o
+  // (plan por %) una implementación opcional que todavía no ha pagado.
+  const yaAlDia = _obligatorio ? negocio.contaclub_activo && !pagadoHasta : negocio.contaclub_implementacion_pagada;
+  if (yaAlDia) { location.href = "dashboard.html"; return; }
+
+  // La implementación se cobra una sola vez, junto con el primer mes.
+  const debeImpl = !negocio.contaclub_implementacion_pagada && (!_obligatorio || !pagadoHasta);
+  const monto = Number(plan.mensualidad || 0) + (debeImpl ? Number(plan.implementacion || 0) : 0);
 
   // Plan variable (Premium) sin implementación que ofrecer -- nada que
   // pagar todavía, entra directo (su cuenta ya nace activa).
-  if (!_obligatorio && !monto) { location.href = "dashboard.html"; return; }
+  if (!monto) { location.href = "dashboard.html"; return; }
 
   $("#pi-monto").textContent = COP(monto);
-  if (_obligatorio) {
+  if (pagadoHasta && _obligatorio) {
+    $("#pi-titulo").textContent = "Renueva tu plan";
+    $("#pi-sub").textContent = `Plan ${plan.nombre} -- ${negocio.contaclub_activo ? "pagado hasta el" : "venció el"} ${fecha(pagadoHasta)}. Este pago suma un mes.`;
+    $("#pi-omitir-wrap").hidden = true;
+  } else if (_obligatorio) {
     $("#pi-titulo").textContent = "Activa tu cuenta";
-    $("#pi-sub").textContent = plan?.nombre ? `Primer pago del plan ${plan.nombre} -- así activamos tu cuenta.` : "Primer pago -- así activamos tu cuenta.";
+    $("#pi-sub").textContent = `Primer pago del plan ${plan.nombre} -- así activamos tu cuenta.`;
     $("#pi-omitir-wrap").hidden = true;
   } else {
     $("#pi-titulo").textContent = "Último paso: la implementación";
-    if (plan?.nombre) $("#pi-sub").textContent = `Implementación del plan ${plan.nombre} -- se paga una sola vez.`;
+    $("#pi-sub").textContent = `Implementación del plan ${plan.nombre} -- se paga una sola vez.`;
     $("#pi-omitir-wrap").hidden = false;
   }
+  $("#pi-cambiar-wrap").hidden = !!negocio.contaclub_activo;
 
   if (config?.llave_qr_url) { $("#pi-qr").src = config.llave_qr_url; $("#pi-qr-wrap").hidden = false; }
   if (config?.llave_pago) { $("#pi-llave").textContent = config.llave_pago; $("#pi-llave-wrap").hidden = false; }
+  $("#pi-wompi-wrap").hidden = !config?.wompi_activo;
 
-  if (negocio.contaclub_implementacion_comprobante_url) {
+  if (negocio.contaclub_implementacion_comprobante_url && !pagadoHasta) {
     $("#pi-btn").textContent = "Ya enviamos tu comprobante -- reenviar";
   }
 }
 cargar();
+
+/* ---------- Elegir plan (cuenta creada sin pasar por la landing) ---------- */
+async function mostrarPlanes() {
+  const { data: planes } = await supabase.from("contaclub_planes").select("id, nombre, mensualidad, porcentaje_volumen").eq("activo", true).order("orden");
+  $("#pi-titulo").textContent = "Elige tu plan";
+  $("#pi-sub").textContent = "Con esto terminamos de configurar tu cuenta.";
+  $("#pi-pago").hidden = true;
+  $("#pi-omitir-wrap").hidden = true;
+  const cont = $("#pi-planes");
+  cont.hidden = false;
+  cont.innerHTML = (planes || []).map(p => `
+    <button type="button" class="btn" data-plan="${esc(p.id)}" style="width:100%;justify-content:space-between;margin-bottom:10px">
+      <span>${esc(p.nombre)}</span>
+      <span>${p.mensualidad != null ? `${COP(p.mensualidad)}/mes` : `${nf.format(Number((p.porcentaje_volumen * 100).toFixed(2)))}% de tus ventas por la carta`}</span>
+    </button>`).join("") + `<div class="cc-switch"><a href="index.html">Comparar planes</a></div>`;
+  cont.querySelectorAll("[data-plan]").forEach(b => b.addEventListener("click", async () => {
+    b.disabled = true;
+    const { data, error } = await supabase.from("aliados").update({ contaclub_plan_id: b.dataset.plan }).eq("id", _negocio.id).select("contaclub_plan_id").maybeSingle();
+    if (error || data?.contaclub_plan_id !== b.dataset.plan) {
+      b.disabled = false;
+      $("#pi-error").textContent = "No pudimos cambiarte a ese plan. Elige otro o escríbenos.";
+      $("#pi-error").hidden = false;
+      return;
+    }
+    location.reload();
+  }));
+}
+$("#pi-cambiar")?.addEventListener("click", mostrarPlanes);
+
+/* ---------- Pago en línea ---------- */
+$("#pi-wompi")?.addEventListener("click", async () => {
+  const btn = $("#pi-wompi");
+  const err = $("#pi-error");
+  err.hidden = true;
+  btn.disabled = true;
+  btn.textContent = "Abriendo el pago…";
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    const resp = await fetch(`${SUPABASE_URL}/functions/v1/contaclub-crear-pago`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+      body: "{}",
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.url) throw new Error(data.error || "No pudimos abrir el pago. Intenta de nuevo.");
+    location.href = data.url;
+  } catch (e) {
+    err.textContent = e instanceof TypeError ? "No pudimos abrir el pago. Revisa tu conexión." : e.message;
+    err.hidden = false;
+    btn.disabled = false;
+    btn.textContent = "Pagar en línea";
+  }
+});
+
+async function esperarPago(ref) {
+  $("#pi-wrap").hidden = true;
+  $("#pi-exito").hidden = false;
+  const titulo = $("#pi-exito h1"), texto = $("#pi-exito-texto"), boton = $("#pi-exito-btn"), check = $("#pi-exito .cc-exito__check");
+  titulo.textContent = "Confirmando tu pago…";
+  texto.textContent = "Esto suele tardar unos segundos. No cierres esta página.";
+  boton.hidden = true;
+  check.hidden = true;
+  for (let i = 0; i < 20; i++) {
+    const { data: pago } = await supabase.from("contaclub_pagos").select("estado").eq("referencia", ref).maybeSingle();
+    if (pago?.estado === "aprobado") {
+      titulo.textContent = "¡Pago aprobado!";
+      texto.textContent = "Tu cuenta está activa.";
+      check.hidden = false;
+      boton.hidden = false;
+      return;
+    }
+    if (pago?.estado === "rechazado" || pago?.estado === "anulado") {
+      titulo.textContent = "El pago no pasó";
+      texto.textContent = "No se aprobó el pago. Puedes intentarlo otra vez o usar otro medio.";
+      boton.href = "pagar-implementacion.html";
+      boton.textContent = "Intentar de nuevo";
+      boton.hidden = false;
+      return;
+    }
+    await new Promise(r => setTimeout(r, 3000));
+  }
+  titulo.textContent = "Tu pago sigue en proceso";
+  texto.textContent = "Algunos medios, como PSE, tardan más. Tu cuenta se activa sola cuando se confirme: no pagues de nuevo.";
+  boton.href = location.href;
+  boton.textContent = "Revisar otra vez";
+  boton.hidden = false;
+}
 
 $("#pi-comprobante")?.addEventListener("change", () => {
   _file = $("#pi-comprobante").files?.[0] || null;

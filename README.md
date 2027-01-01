@@ -5,8 +5,9 @@ sin pasar por la membresía de El Club de la Gente.
 
 ## Arquitectura
 
-Mismo proyecto de Supabase que `el-club-de-la-gente`, mismas tablas
-(`aliados`, `perfiles`, `negocio_*`). Un negocio de ContaClub es, por
+Proyecto de Supabase propio, separado del de `el-club-de-la-gente` (lo elige
+`supabase.js` según el dominio), con las mismas tablas (`aliados`, `perfiles`,
+`negocio_*`). Los cobros están explicados en `supabase/LEEME.md`. Un negocio de ContaClub es, por
 debajo, una fila de `aliados` con `contaclub_standalone = true` -- nunca
 aparece en el Directorio ni el landing del Club (ver el filtro en
 `app-cms.js`/`directorio.js` de ese repo).

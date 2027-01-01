@@ -19,6 +19,9 @@
         <p class="cc-sub" id="pi-sub">Configuramos tu carta digital y tu contabilidad por una sola vez.</p>
         <p class="cc-error" id="pi-error" hidden></p>
 
+        <div id="pi-planes" hidden></div>
+
+        <div id="pi-pago">
         <div style="background:var(--crema-2);border-radius:14px;padding:18px;margin-bottom:18px;text-align:center">
           <div style="font-size:13px;color:var(--tinta-45);margin-bottom:4px">Total a pagar</div>
           <div id="pi-monto" style="font-size:32px;font-weight:700;color:var(--verde)">—</div>
@@ -31,11 +34,18 @@
           </div>
         </div>
 
+        <div id="pi-wompi-wrap" hidden>
+          <button type="button" class="btn btn--primario" id="pi-wompi" style="width:100%;justify-content:center">Pagar en línea</button>
+          <p style="font-size:13px;color:var(--tinta-45);text-align:center;margin:8px 0 18px">Tu cuenta se activa sola apenas Wompi apruebe el pago. También puedes transferir y subir el comprobante:</p>
+        </div>
+
         <div class="cc-campo">
           <label>Sube el comprobante de pago *</label>
           <input type="file" id="pi-comprobante" accept="image/*,.pdf">
         </div>
         <button type="button" class="btn btn--primario" id="pi-btn" style="width:100%;justify-content:center">Enviar comprobante</button>
+        <div class="cc-switch" id="pi-cambiar-wrap" hidden><button type="button" id="pi-cambiar" style="border:none;background:none;color:inherit;text-decoration:underline;cursor:pointer;font:inherit">Cambiar de plan</button></div>
+        </div>
         <div class="cc-switch" id="pi-omitir-wrap" hidden><a href="dashboard.html">La implementación es opcional -- entrar a mi panel sin pagarla por ahora</a></div>
       </div>
       <div class="cc-exito" id="pi-exito" hidden>
@@ -46,6 +56,6 @@
       </div>
     </div>
   </div>
-  <script type="module" src="pagar-implementacion.js"></script>
+  <script type="module" src="pagar-implementacion.js?v=2"></script>
 </body>
 </html>

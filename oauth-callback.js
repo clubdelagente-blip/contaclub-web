@@ -15,7 +15,7 @@
    procesó) en vez de preguntar "¿hay sesión?" a ciegas.
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
-import { calcularActivoInicial } from './activacion.js';
+import { calcularActivoInicial } from './activacion.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 

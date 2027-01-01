@@ -141,17 +141,44 @@ async function guardarPlan() {
 
 /* ---------- Negocios (plan asignado + activación + implementación) ---------- */
 async function cargarNegocios() {
-  const [{ data }, { data: visitas }] = await Promise.all([
+  const [{ data }, { data: visitas }, { data: vencen }] = await Promise.all([
     supabase.from("aliados")
       .select("id, user_id, nombre, whatsapp, contaclub_plan_id, contaclub_activo, contaclub_implementacion_pagada, contaclub_implementacion_comprobante_url")
       .eq("contaclub_standalone", true).order("nombre"),
     supabase.rpc("contaclub_visitas_por_negocio"),
+    // Aparte: la columna solo existe después de correr supabase/01_cobros.sql.
+    supabase.from("aliados").select("id, contaclub_pagado_hasta").eq("contaclub_standalone", true),
   ]);
+  _vencePorNegocio = new Map((vencen || []).map(v => [v.id, v.contaclub_pagado_hasta]));
   _visitasPorNegocio = new Map((visitas || []).map(v => [v.negocio_id, v]));
   pintarNegocios(data || []);
 }
 let _negociosActuales = [];
 let _visitasPorNegocio = new Map();
+let _vencePorNegocio = new Map();
+// El comprobante lo escribe el propio negocio: solo se enlaza si es https.
+function linkComprobante(url) {
+  return /^https:\/\//i.test(url || "") ? `<a href="${esc(url)}" target="_blank" rel="noopener">Ver</a>` : "—";
+}
+function celdaVence(n) {
+  const plan = _planes.find(p => p.id === n.contaclub_plan_id);
+  if (plan?.mensualidad == null) return "—";
+  const vence = _vencePorNegocio.get(n.id);
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+  const vencido = vence && vence < hoy;
+  const tel = String(n.whatsapp || "").replace(/\D/g, "");
+  const msg = vence ? `Hola, ${n.nombre}. Tu plan ${plan.nombre} de ContaClub ${vencido ? "venció" : "vence"} el ${vence}. Lo renuevas acá: https://contaclub.online/pagar-implementacion.html` : "";
+  return `<div style="white-space:nowrap"><span${vencido ? ' style="color:#c0392b;font-weight:600"' : ""}>${vence || "Sin fecha"}</span>
+    <button type="button" class="btn" data-mes="${n.id}" data-mes-nombre="${esc(n.nombre)}" style="padding:6px 10px;font-size:12px;margin-left:6px">+1 mes</button>
+    ${tel && vence ? `<a href="https://wa.me/${tel.length === 10 ? "57" + tel : tel}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" style="font-size:12px;margin-left:6px">Recordar</a>` : ""}</div>`;
+}
+async function sumarMes(btn) {
+  if (!confirm(`¿Registrar un mes pagado de ${btn.dataset.mesNombre}?`)) return;
+  btn.disabled = true;
+  const { error } = await supabase.rpc("contaclub_pago_manual", { p_negocio: btn.dataset.mes });
+  if (error) { alert("No se pudo registrar: " + error.message); btn.disabled = false; return; }
+  await cargarNegocios();
+}
 // Cuánto genera cada negocio -- suma del historial de contaclub_cobros_mensuales
 // (ver cargarCobros más abajo, que llena este mapa apenas carga esa pestaña).
 let _totalesPorNegocio = new Map();
@@ -160,7 +187,7 @@ function pintarNegocios(negocios) {
   const cont = $("#negocios-lista");
   if (!cont) return;
   if (!negocios.length) {
-    cont.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:20px;color:var(--tinta-45)">Todavía no hay negocios de ContaClub registrados.</td></tr>`;
+    cont.innerHTML = `<tr><td colspan="12" style="text-align:center;padding:20px;color:var(--tinta-45)">Todavía no hay negocios de ContaClub registrados.</td></tr>`;
     return;
   }
   cont.innerHTML = negocios.map(n => {
@@ -176,7 +203,8 @@ function pintarNegocios(negocios) {
           ${_planes.map(p => `<option value="${p.id}" ${n.contaclub_plan_id === p.id ? "selected" : ""}>${esc(p.nombre)}</option>`).join("")}
         </select>
       </td>
-      <td>${n.contaclub_implementacion_comprobante_url ? `<a href="${n.contaclub_implementacion_comprobante_url}" target="_blank" rel="noopener">Ver</a>` : "—"}</td>
+      <td>${linkComprobante(n.contaclub_implementacion_comprobante_url)}</td>
+      <td>${celdaVence(n)}</td>
       <td style="text-align:center"><input type="checkbox" data-activo="${n.id}" ${n.contaclub_activo ? "checked" : ""}></td>
       <td style="text-align:center"><input type="checkbox" data-impl="${n.id}" ${n.contaclub_implementacion_pagada ? "checked" : ""}></td>
       <td style="text-align:right">${COP(t?.facturacion || 0)}</td>
@@ -187,6 +215,7 @@ function pintarNegocios(negocios) {
     </tr>`;
   }).join("");
   $$("[data-plan]", cont).forEach(sel => sel.addEventListener("change", () => guardarNegocio(sel.dataset.plan)));
+  $$("[data-mes]", cont).forEach(btn => btn.addEventListener("click", () => sumarMes(btn)));
   $$("[data-impl]", cont).forEach(chk => chk.addEventListener("change", () => guardarNegocio(chk.dataset.impl)));
   $$("[data-activo]", cont).forEach(chk => chk.addEventListener("change", () => guardarNegocio(chk.dataset.activo)));
   $$("[data-entrar]", cont).forEach(btn => btn.addEventListener("click", () => entrarComoNegocio(btn.dataset.entrar, btn.dataset.entrarNombre, btn)));
@@ -302,10 +331,13 @@ async function marcarPagado(id) {
 }
 
 /* ---------- Llave de pago (config global, una sola fila) ---------- */
+let _hayWompi = false;
 async function cargarConfigPago() {
   const { data } = await supabase.from("contaclub_config").select("*").eq("id", true).maybeSingle();
   if (!data) return;
   const llaveEl = $("#pago-llave"); if (llaveEl) llaveEl.value = data.llave_pago || "";
+  _hayWompi = "wompi_activo" in data;
+  const wompiEl = $("#pago-wompi"); if (wompiEl) { wompiEl.checked = !!data.wompi_activo; wompiEl.disabled = !_hayWompi; }
   const qrEl = $("#pago-qr-url"); if (qrEl) qrEl.value = data.llave_qr_url || "";
   pintarPreviewQr();
 }
@@ -321,6 +353,7 @@ async function guardarConfigPago() {
   const { error } = await supabase.from("contaclub_config").update({
     llave_pago: $("#pago-llave")?.value.trim() || null,
     llave_qr_url: $("#pago-qr-url")?.value.trim() || null,
+    ...(_hayWompi ? { wompi_activo: $("#pago-wompi").checked } : {}),
   }).eq("id", true);
   btn.disabled = false; btn.textContent = "Guardar";
   if (error) alert("No se pudo guardar: " + error.message);

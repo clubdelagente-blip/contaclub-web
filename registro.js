@@ -9,7 +9,7 @@
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
 import { iniciarConGoogle, botonGoogleHtml } from './google-auth.js';
-import { calcularActivoInicial } from './activacion.js';
+import { calcularActivoInicial } from './activacion.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 
