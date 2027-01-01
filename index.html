@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@800&family=Host+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="landing.css?v=2">
+<link rel="stylesheet" href="landing.css?v=3">
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
@@ -27,7 +27,7 @@
       <span>ContaClub</span>
     </a>
     <nav class="nav__enlaces" aria-label="Principal">
-      <a href="#carta">La carta</a><a href="#negocios">Negocios</a><a href="#ventajas">Ventajas</a><a href="#planes">Planes</a><a href="#preguntas">Preguntas</a>
+      <a href="#carta">La carta</a><a href="#cuentas">Contabilidad</a><a href="#negocios">Negocios</a><a href="#ventajas">Ventajas</a><a href="#planes">Planes</a><a href="#preguntas">Preguntas</a>
     </nav>
     <div class="nav__acciones">
       <a class="nav__entrar" href="login.html">Iniciar sesión</a>
@@ -107,6 +107,38 @@
   </div>
 </section>
 
+<!-- ---------- Cuentas: el panel avanza con el scroll (landing.js) ---------- -->
+<section class="cuentas" id="cuentas">
+  <div class="ancho">
+    <header class="cuentas__cab" data-entra>
+      <h2>Vendiste $8.400.000. ¿Cuánto te quedó?</h2>
+      <p>Si no lo sabes, puedes vender mucho y ganar poco. El panel de contabilidad de ContaClub hace la cuenta mientras atiendes.</p>
+    </header>
+    <div class="relato">
+      <div class="relato__fijo"><div class="ventana" id="ventana" data-escena="1" aria-hidden="true">
+        <aside><svg viewBox="0 0 64 64"><path class="iso-c" d="M54 20a10 10 0 0 0-10-10H20a10 10 0 0 0-10 10v24a10 10 0 0 0 10 10h24a10 10 0 0 0 10-10"/><rect class="iso-p" x="25" y="25" width="14" height="14" rx="4"/></svg>
+          <i><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-9"/></svg></i></aside>
+        <div class="esc is-on" data-n="1">
+          <div class="hoy"><div><small>Vendiste hoy</small><strong id="v-hoy">$420.000</strong></div><div class="hoy__barras" id="v-barras"></div></div>
+          <ul class="llegan" id="v-llegan"></ul>
+        </div>
+        <div class="esc" data-n="2"><header><b>Así quedó el mes</b><span id="v-tipo"></span></header><div class="cascada" id="v-cascada"></div></div>
+        <div class="esc" data-n="3"><header><b>¿A dónde se va la plata?</b><span>Este mes</span></header><div class="destinos" id="v-destinos"></div>
+          <p class="solo"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 0 1 12-5l2 2M19 4v5h-5M19 12a7 7 0 0 1-12 5l-2-2M5 20v-5h5"/></svg>El arriendo se anotó solo</p></div>
+        <div class="esc" data-n="4"><header><b>Últimos seis meses</b></header><div class="meses" id="v-meses"></div></div>
+      </div></div>
+      <ol class="pasos" id="pasos">
+        <li class="is-on"><h3>Las ventas se anotan solas</h3><p>Cada pedido que cobras entra a tus cuentas en el momento. Al cerrar no hay que sumar cuadernos ni papeles.</p></li>
+        <li><h3>Ves lo que de verdad ganaste</h3><p>Primero se resta lo que te costó vender y después los gastos fijos. Lo que queda es tuyo. Cada negocio resta lo suyo:</p>
+          <div class="tipos" id="v-tipos" role="group" aria-label="Ver las cuentas de otro negocio"></div><p class="visualmente" id="v-dice" aria-live="polite"></p></li>
+        <li><h3>Encuentras por dónde se va la plata</h3><p>Anota cada gasto con la foto de la factura. El arriendo y los demás pagos fijos se repiten solos, y al instante ves cuál pesa más.</p></li>
+        <li><h3>Decides con números</h3><p>Compara tus meses y mira si creces. Con eso sabes cuándo subir un precio, contratar o frenar una compra.</p><p class="pasos__plan">La contabilidad viene en todos los planes.</p><a class="btn btn--naranja" href="#planes">Ver los planes</a></li>
+      </ol>
+    </div>
+    <p class="nota-ejemplo">Cifras de ejemplo.</p>
+  </div>
+</section>
+
 <!-- ---------- Para quién ---------- -->
 <section class="negocios" id="negocios">
   <div class="ancho">
@@ -157,12 +189,6 @@
       <div class="lamina lamina--sellos" aria-hidden="true"><div class="tarjeta"><header><b>Café Origen</b><span>7 de 10</span></header><div class="sellos__fila" id="sellos"></div><p>A la décima compra, un postre gratis</p></div></div>
     </div>
 
-    <div class="fila" data-entra>
-      <div class="fila__texto"><h3>Sabes cuánto ganaste, no solo cuánto vendiste</h3><p>Las ventas de la carta entran solas. Registras los gastos, y los fijos, como el arriendo, se repiten cada mes.</p></div>
-      <div class="lamina lamina--balance" aria-hidden="true"><div class="hoja"><header><b>Balance</b><span>Este mes</span></header>
-        <small>Te queda</small><strong class="gana" data-cuenta="2500000">$2.500.000</strong>
-        <div class="linea-b"><span>Ventas</span><i style="--a:100%"></i><b>$8.400.000</b></div><div class="linea-b g"><span>Gastos</span><i style="--a:70%"></i><b>$5.900.000</b></div></div></div>
-    </div>
     <p class="nota-ejemplo">Nombres y cifras de ejemplo.</p>
   </div>
 </section>
@@ -225,7 +251,7 @@
 <a class="wa" data-whatsapp hidden aria-label="Escribir por WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4.2A8 8 0 1 1 8.4 18.8zM9 9c0 3 3 6 6 6l1-1.8-2.2-1-1 .9c-1-.4-1.9-1.3-2.2-2.2l.9-1L10.6 7.8z"/></svg></a>
 
 <script src="negocios.js?v=1"></script>
-<script src="landing.js?v=2"></script>
+<script src="landing.js?v=3"></script>
 <script type="module" src="index.js?v=3"></script>
 </body>
 </html>

@@ -164,6 +164,82 @@
   });
   abrirNegocio(NEGOCIOS[0]);
 
+  /* ---------- Cuentas: cuatro escenas del panel, una por cada paso ---------- */
+  (function () {
+    const ventana = $("ventana"), pasos = [...$("pasos").children];
+    const corto = (n) => "$" + (n / 1e6).toLocaleString("es-CO", { maximumFractionDigits: 1 }) + " M";
+    // Ventas, lo que costó vender y gastos fijos. Ejemplos; las palabras son las del panel real.
+    const TIPOS = [
+      { boton: "Restaurante", directo: "Insumos", v: 8.4e6, d: 3.1e6, f: 2.8e6 },
+      { boton: "Ropa", directo: "Mercancía", v: 12.6e6, d: 6.3e6, f: 3.5e6 },
+      { boton: "Barbería", directo: "Comisiones", v: 7.2e6, d: 3.2e6, f: 1.9e6 },
+    ];
+    const LLEGAN = [["hamburguesa", "Mesa 4", "En efectivo", 28000], ["papas", "Mesa 2", "A tu llave", 14000], ["limonada", "Para recoger", "A tu llave", 18000]];
+    const TOTAL = 420000, LLEGA = LLEGAN.reduce((s, x) => s + x[3], 0);
+    $("v-barras").innerHTML = [.62, .5, .88, .42, .7, .46, .8].map((a) => `<i style="--a:${a}"></i>`).join("");
+    $("v-llegan").innerHTML = LLEGAN.map(([f, l, e, p]) => `<li><img src="fotos/${f}.webp" alt="" loading="lazy"><div><b>${l}</b><small>${e}</small></div><span>${COP(p)}</span></li>`).join("");
+    $("v-destinos").innerHTML = [["Mercado e insumos", 3.1e6], ["Nómina", 1.6e6], ["Arriendo", 8e5], ["Servicios públicos", 25e4], ["Otros", 15e4]]
+      .map(([t, n], i) => `<div><b>${t}</b><span>${COP(n)}</span><i style="--a:${n / 3.1e6 * 100};--n:${i}"></i></div>`).join("");
+
+    const entra = [5.2, 5.9, 5.6, 6.8, 7.5, 8.4], sale = [4.7, 5, 4.9, 5.3, 5.6, 5.9];
+    const x = (i) => i * 20, y = (n) => 100 - (n - 4) / 4.8 * 100;
+    const traza = (d) => d.map((n, i) => `${i ? "L" : "M"}${x(i)} ${y(n).toFixed(1)}`).join("");
+    $("v-meses").innerHTML = `<div class="meses__lienzo"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="q" d="${traza(entra)}${sale.map((n, i) => `L${x(5 - i)} ${y(sale[5 - i]).toFixed(1)}`).join("")}Z"/><path class="v" d="${traza(entra)}"/><path class="s" d="${traza(sale)}"/></svg>
+      <em style="left:34%;top:calc(${y(5.9)}% - 26px)">Entró</em><em style="left:70%;top:calc(${y(5.5)}% + 18px)">Salió</em></div>
+      <ol>${["Ago", "Sep", "Oct", "Nov", "Dic", "Ene"].map((m) => `<li>${m}</li>`).join("")}</ol><div class="meses__pie"><span><span>En agosto te quedaban $500.000. </span>En enero:</span><strong>$2.500.000</strong></div>`;
+
+    const cascada = $("v-cascada");
+    function pintarTipo(k) {
+      const t = TIPOS[k], q = t.v - t.d - t.f, p = (n) => n / t.v * 100;
+      const cols = [["Vendiste", t.v, 0, "#0B3D2E", "#fff", "100% 0 0 0"], [t.directo, t.d, 0, "#FF6A3D", "#14201B", "0 0 100% 0"], ["Gastos fijos", t.f, p(t.d), "#FFB59C", "#14201B", "0 0 100% 0"], ["Te quedó", q, p(t.d + t.f), "#17795A", "#fff", "100% 0 0 0"]];
+      cascada.innerHTML = cols.map(([n, v, top, c, tx, de], i) => `<div style="--y:${top};--h:${p(v)};--c:${c};--t:${tx};--n:${i};--de:${de}"><div class="hueco"><i></i><strong>${corto(v)}</strong></div><span>${n}</span></div>`).join("");
+      $("v-tipo").textContent = t.boton;
+      [...$("v-tipos").children].forEach((b, i) => b.setAttribute("aria-pressed", i === k));
+      return `${t.boton}: vendiste ${COP(t.v)}, menos ${COP(t.d)} en ${t.directo.toLowerCase()} y ${COP(t.f)} en gastos fijos. Te quedó ${COP(q)}.`;
+    }
+    const repetir = (el) => { el.classList.remove("corre"); void el.offsetWidth; el.classList.add("corre"); };
+    $("v-tipos").innerHTML = TIPOS.map((t) => `<button type="button">${t.boton}</button>`).join("");
+    $("v-tipos").addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      $("v-dice").textContent = pintarTipo([...$("v-tipos").children].indexOf(b));
+      escenaDe(2); repetir(cascada);
+    });
+    pintarTipo(0);
+
+    let turno = 0;
+    async function ventas() {
+      const yo = ++turno, filas = [...$("v-llegan").children], hoy = $("v-barras").lastElementChild;
+      if (quieto) return;
+      let va = TOTAL - LLEGA;
+      filas.forEach((f) => f.classList.remove("ya")); $("v-hoy").textContent = COP(va); hoy.style.setProperty("--a", .5);
+      for (let i = 0; i < filas.length; i++) {
+        await espera(i ? 850 : 600); if (yo !== turno) return;
+        filas[i].classList.add("ya"); contar($("v-hoy"), va, va += LLEGAN[i][3], 650); hoy.style.setProperty("--a", .5 + .1 * (i + 1));
+      }
+    }
+    let actual = 0;
+    function escenaDe(n) {
+      if (n === actual) return;
+      actual = n; ventana.dataset.escena = n;
+      ventana.querySelectorAll(".esc").forEach((e) => e.classList.toggle("is-on", +e.dataset.n === n));
+      pasos.forEach((p, i) => p.classList.toggle("is-on", i === n - 1));
+      if (n === 1) ventas(); else turno++;
+      const el = { 2: cascada, 3: $("v-destinos"), 4: $("v-meses") }[n]; if (el) repetir(el);
+    }
+    // El paso activo es el último que ya cruzó la línea de lectura.
+    function leer() {
+      const linea = innerHeight * (innerWidth > 960 ? .62 : .8);
+      let n = 1; pasos.forEach((p, i) => { if (p.firstElementChild.getBoundingClientRect().top < linea) n = i + 1; });
+      escenaDe(n);
+    }
+    let pedido = 0;
+    const alMover = () => { if (!pedido) pedido = requestAnimationFrame(() => { pedido = 0; leer(); }); };
+    new IntersectionObserver(([e]) => {
+      removeEventListener("scroll", alMover);
+      if (e.isIntersecting) { addEventListener("scroll", alMover, { passive: true }); leer(); }
+    }, { threshold: .1 }).observe(ventana);
+  })();
+
   /* ---------- Entradas al hacer scroll ---------- */
   $("sellos").innerHTML = Array.from({ length: 10 }, (_, i) => `<i class="${i < 7 ? "on" : ""}" style="--n:${i}"></i>`).join("");
   const ver = new IntersectionObserver((es) => es.forEach((e) => {
