@@ -16,3 +16,10 @@
 - La suspensión bloquea el panel; la carta pública sigue visible.
 
 Prueba: `pruebas/cobros.sh` (Postgres local).
+
+## Mínimo del plan por % (Premium)
+
+`02_minimo_premium.sql`, también en ContaClub y después del 01. Se cobra el
+mayor entre el % y el mínimo, desde el primer mes completo. Solo a negocios
+registrados desde `minimo_desde`; los anteriores siguen igual. Se aplica al
+tocar "Calcular cobros del mes pasado" en el Admin.

@@ -106,6 +106,7 @@
           <div class="cc-campo"><label>Mensualidad fija (vacío si es por volumen)</label><input id="plan-mensualidad" type="text" inputmode="numeric" placeholder="Ej: 49.900"></div>
           <div class="cc-campo"><label>Umbral de facturación mensual (vacío si no aplica)</label><input id="plan-umbral" type="text" inputmode="numeric" placeholder="Ej: 10.000.000"></div>
           <div class="cc-campo"><label>% sobre la facturación que supera el umbral</label><input id="plan-porcentaje" type="number" min="0" step="0.01" placeholder="0.3"></div>
+          <div class="cc-campo"><label>Mínimo mensual si cobra por % (vacío si no aplica)</label><input id="plan-minimo" type="text" inputmode="numeric" placeholder="Ej: 49.900"></div>
           <div class="cc-campo"><label>Nivel de acceso</label>
             <select id="plan-nivel">
               <option value="1">Básico -- sin carta pública/QR, mesas, promociones ni métricas</option>
@@ -144,6 +145,6 @@
     </main>
   </div>
 
-  <script type="module" src="admin.js?v=10"></script>
+  <script type="module" src="admin.js?v=11"></script>
 </body>
 </html>

@@ -38,7 +38,7 @@ async function iniciar() {
   $("#calcular-cobros-btn")?.addEventListener("click", calcularCobros);
   $("#plan-guardar")?.addEventListener("click", guardarPlan);
   $("#plan-cancelar")?.addEventListener("click", resetFormPlan);
-  ["plan-implementacion", "plan-mensualidad", "plan-umbral"].forEach(id => formatearInputMoneda($(`#${id}`)));
+  ["plan-implementacion", "plan-mensualidad", "plan-umbral", "plan-minimo"].forEach(id => formatearInputMoneda($(`#${id}`)));
   $("#pago-guardar")?.addEventListener("click", guardarConfigPago);
   $("#pago-qr-url")?.addEventListener("input", pintarPreviewQr);
   $("#soporte-link-copiar")?.addEventListener("click", async () => {
@@ -80,7 +80,7 @@ function pintarPlanes() {
       <td>${COP(p.implementacion)}</td>
       <td>${p.mensualidad != null ? COP(p.mensualidad) + "/mes" : "—"}</td>
       <td>${p.umbral_facturacion != null ? COP(p.umbral_facturacion) : "—"}</td>
-      <td>${p.porcentaje_volumen != null ? (Number(p.porcentaje_volumen) * 100).toFixed(2).replace(/\.?0+$/, "") + "%" : "—"}</td>
+      <td>${p.porcentaje_volumen != null ? (Number(p.porcentaje_volumen) * 100).toFixed(2).replace(/\.?0+$/, "") + "%" : "—"}${p.minimo_mensual ? `<br><small>mín. ${COP(p.minimo_mensual)}</small>` : ""}</td>
       <td>${p.nivel === 1 ? "Básico" : "Pro+"}</td>
       <td>${p.activo ? "Sí" : "No"}</td>
       <td><button type="button" class="btn" data-editar-plan="${p.id}" style="padding:6px 12px;font-size:12px">Editar</button></td>
@@ -95,6 +95,7 @@ function cargarPlanEnForm(id) {
   $("#plan-implementacion").value = p.implementacion ? Number(p.implementacion).toLocaleString("es-CO") : "";
   $("#plan-mensualidad").value = p.mensualidad ? Number(p.mensualidad).toLocaleString("es-CO") : "";
   $("#plan-umbral").value = p.umbral_facturacion ? Number(p.umbral_facturacion).toLocaleString("es-CO") : "";
+  $("#plan-minimo").value = p.minimo_mensual ? Number(p.minimo_mensual).toLocaleString("es-CO") : "";
   $("#plan-porcentaje").value = p.porcentaje_volumen != null ? Number(p.porcentaje_volumen) * 100 : "";
   $("#plan-nivel").value = String(p.nivel ?? 2);
   $("#plan-caracteristicas").value = p.caracteristicas || "";
@@ -105,7 +106,7 @@ function cargarPlanEnForm(id) {
 }
 function resetFormPlan() {
   $("#plan-id").value = "";
-  ["plan-nombre", "plan-implementacion", "plan-mensualidad", "plan-umbral", "plan-porcentaje", "plan-caracteristicas"].forEach(id => { const el = $(`#${id}`); if (el) el.value = ""; });
+  ["plan-nombre", "plan-implementacion", "plan-mensualidad", "plan-umbral", "plan-minimo", "plan-porcentaje", "plan-caracteristicas"].forEach(id => { const el = $(`#${id}`); if (el) el.value = ""; });
   $("#plan-nivel").value = "2";
   $("#plan-activo").checked = true;
   $("#plan-form-titulo").textContent = "Crear plan";
@@ -125,6 +126,13 @@ async function guardarPlan() {
     caracteristicas: $("#plan-caracteristicas")?.value.trim() || null,
     activo: $("#plan-activo")?.checked ?? true,
   };
+  // Solo si ya se corrió supabase/02_minimo_premium.sql. Al ponerle mínimo a
+  // un plan que no tenía, aplica a los negocios que se registren desde hoy.
+  if (_planes.some(p => "minimo_mensual" in p)) {
+    payload.minimo_mensual = payload.mensualidad == null ? valorMoneda($("#plan-minimo")) || null : null;
+    const antes = _planes.find(p => p.id === id);
+    if (payload.minimo_mensual && !antes?.minimo_mensual) payload.minimo_desde = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+  }
   // El "orden" solo se fija al crear -- editar un plan no debe moverlo de
   // puesto en la landing.
   if (!id) payload.orden = _planes.length;
@@ -276,11 +284,15 @@ async function calcularCobros() {
   const hoy = new Date();
   const mesAnterior = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
   const pMes = mesAnterior.toISOString().slice(0, 10);
-  const { data, error } = await supabase.rpc("calcular_cobros_contaclub", { p_mes: pMes });
+  const { error } = await supabase.rpc("calcular_cobros_contaclub", { p_mes: pMes });
+  // El mínimo va después: completa los cobros por % que quedaron por debajo.
+  const { error: errorMinimo } = !error && _planes.some(p => p.minimo_mensual)
+    ? await supabase.rpc("contaclub_aplicar_minimo", { p_mes: pMes }) : {};
   btn.disabled = false; btn.textContent = "Calcular cobros del mes pasado";
   if (error) { alert("No se pudo calcular: " + error.message); return; }
-  alert(`Listo -- ${data?.length || 0} negocio(s) quedaron con cobro pendiente para ${pMes.slice(0, 7)}.`);
+  if (errorMinimo) { alert("Se calcularon los cobros, pero no el mínimo mensual: " + errorMinimo.message); await cargarCobros(); return; }
   await cargarCobros();
+  alert(`Listo -- cobros de ${pMes.slice(0, 7)} calculados.`);
 }
 async function cargarCobros() {
   const { data } = await supabase.from("contaclub_cobros_mensuales").select("*, aliados(nombre)").order("mes", { ascending: false });

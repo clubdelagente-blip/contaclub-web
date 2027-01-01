@@ -8,5 +8,6 @@ createdb "$BD"
 trap 'dropdb "$BD"; for r in anon authenticated service_role; do dropuser --if-exists $r; done' EXIT
 P="psql -q -X -v ON_ERROR_STOP=1 -d $BD"
 $P -f pruebas/base.sql
-for _ in 1 2; do sed '/create extension/d' supabase/01_cobros.sql | $P >/dev/null; done
+for _ in 1 2; do sed '/create extension/d' supabase/01_cobros.sql supabase/02_minimo_premium.sql | $P >/dev/null; done
 $P -f pruebas/cobros.sql
+$P -f pruebas/minimo.sql

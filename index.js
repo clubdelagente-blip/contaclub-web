@@ -21,6 +21,8 @@ function receiptHtml(p) {
     ? "Para negocios que están arrancando con el pedido digital"
     : esFijo
     ? "Para negocios con ventas estables que quieren todo incluido"
+    : p.minimo_mensual
+    ? "Para negocios que quieren pagar según lo que venden"
     : "Para negocios que no quieren mensualidad fija";
   const features = String(p.caracteristicas || "").split("\n").map(f => f.trim()).filter(Boolean);
   const featuresHtml = features.length ? `<ul class="receipt-features">${features.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : "";
@@ -41,11 +43,11 @@ function receiptHtml(p) {
       : `de todo lo que factures por la carta, cada mes`;
     cuerpo = `
       <div class="line-item total"><span class="desc">Para empezar</span><span class="fill"></span><span class="amt mono">$0</span></div>
-      <div class="recurring-row"><span class="amt mono">${pct(p.porcentaje_volumen)}%</span><span class="lbl">${leyendaPct}</span></div>
+      <div class="recurring-row"><span class="amt mono">${pct(p.porcentaje_volumen)}%</span><span class="lbl">${leyendaPct}</span>${p.minimo_mensual ? `<span class="lbl"><strong>Mínimo ${COP(p.minimo_mensual)} al mes</strong>, desde tu primer mes completo</span>` : ""}</div>
       ${p.implementacion ? `
       <div class="line-item" style="margin-top:10px"><span class="desc">Implementación personalizada (opcional)</span><span class="fill"></span><span class="amt mono">${COP(p.implementacion)}</span></div>
-      <p class="note" style="margin-top:4px">Si la contratas, no se te cobra el ${pct(p.porcentaje_volumen)}% durante los primeros 2 meses.</p>` : ""}
-      <p class="note">COP · Sin mensualidad fija · Cancela cuando quieras</p>`;
+      <p class="note" style="margin-top:4px">Si la contratas, no se te cobra ${p.minimo_mensual ? "nada" : `el ${pct(p.porcentaje_volumen)}%`} durante los primeros 2 meses.</p>` : ""}
+      <p class="note">COP · ${p.minimo_mensual ? "Pagas el mayor de los dos valores" : "Sin mensualidad fija"} · Cancela cuando quieras</p>`;
   }
 
   return `

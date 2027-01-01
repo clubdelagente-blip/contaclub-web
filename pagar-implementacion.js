@@ -100,7 +100,7 @@ cargar();
 
 /* ---------- Elegir plan (cuenta creada sin pasar por la landing) ---------- */
 async function mostrarPlanes() {
-  const { data: planes } = await supabase.from("contaclub_planes").select("id, nombre, mensualidad, porcentaje_volumen").eq("activo", true).order("orden");
+  const { data: planes } = await supabase.from("contaclub_planes").select("*").eq("activo", true).order("orden");
   $("#pi-titulo").textContent = "Elige tu plan";
   $("#pi-sub").textContent = "Con esto terminamos de configurar tu cuenta.";
   $("#pi-pago").hidden = true;
@@ -110,7 +110,7 @@ async function mostrarPlanes() {
   cont.innerHTML = (planes || []).map(p => `
     <button type="button" class="btn" data-plan="${esc(p.id)}" style="width:100%;justify-content:space-between;margin-bottom:10px">
       <span>${esc(p.nombre)}</span>
-      <span>${p.mensualidad != null ? `${COP(p.mensualidad)}/mes` : `${nf.format(Number((p.porcentaje_volumen * 100).toFixed(2)))}% de tus ventas por la carta`}</span>
+      <span>${p.mensualidad != null ? `${COP(p.mensualidad)}/mes` : `${nf.format(Number((p.porcentaje_volumen * 100).toFixed(2)))}% de tus ventas${p.minimo_mensual ? `, mínimo ${COP(p.minimo_mensual)}/mes` : " por la carta"}`}</span>
     </button>`).join("") + `<div class="cc-switch"><a href="index.html">Comparar planes</a></div>`;
   cont.querySelectorAll("[data-plan]").forEach(b => b.addEventListener("click", async () => {
     b.disabled = true;
