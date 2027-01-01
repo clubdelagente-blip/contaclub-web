@@ -5,7 +5,7 @@ alter default privileges in schema public grant execute on functions to anon, au
 create schema auth; grant usage on schema auth to public;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('prueba.uid', true), '')::uuid $$;
 create function auth.role() returns text language sql stable as $$ select current_setting('prueba.rol', true) $$;
-create table auth.users (id uuid primary key, created_at timestamptz, email text, last_sign_in_at timestamptz);
+create table auth.users (id uuid primary key, created_at timestamptz);
 create schema cron; create function cron.schedule(text, text, text) returns bigint language sql as $$ select 1::bigint $$;
 create table public.perfiles (id uuid primary key, rol text);
 create table public.contaclub_planes (id uuid primary key default gen_random_uuid(), nombre text, nivel int default 2, caracteristicas text, mensualidad numeric, implementacion numeric, porcentaje_volumen numeric, orden int, activo boolean default true);
@@ -29,11 +29,3 @@ create table public.negocio_insumos (id uuid primary key default gen_random_uuid
 create table public.negocio_carta_producto_insumos (negocio_id uuid, producto_id uuid, insumo_id uuid, receta_primaria_id uuid, cantidad_usada numeric);
 create table public.negocio_recetas_primarias (id uuid primary key default gen_random_uuid(), negocio_id uuid, rendimiento_cantidad numeric);
 create table public.negocio_recetas_primarias_insumos (receta_primaria_id uuid, insumo_id uuid, cantidad_usada numeric);
--- pg_net y Vault, de mentiras.
-create schema net; create table net.pedidas (id bigint generated always as identity primary key, url text, body jsonb, headers jsonb);
-create table net._http_response (id bigint, status_code integer, content text, error_msg text);
-create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds integer default 5000) returns bigint language sql as $$ insert into net.pedidas (url, body, headers) values ($1, $2, $4) returning id $$;
-create schema vault; create table vault.secrets (id uuid primary key default gen_random_uuid(), name text unique, secret text, description text);
-create view vault.decrypted_secrets as select id, name, secret as decrypted_secret from vault.secrets;
-create function vault.create_secret(new_secret text, new_name text, new_description text) returns uuid language sql as $$ insert into vault.secrets (secret, name, description) values ($1, $2, $3) returning id $$;
-create function vault.update_secret(secret_id uuid, new_secret text) returns void language sql as $$ update vault.secrets set secret = $2 where id = $1 $$;

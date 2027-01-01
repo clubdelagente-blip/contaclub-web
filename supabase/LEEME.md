@@ -83,17 +83,3 @@ cambia nada, y el código nuevo sin este SQL solo esconde la opción.
 - Cada renglón del pedido lleva `variante` (el id). La base valida que quede y la
   descuenta al entrar el pedido, sin importar de dónde venga. Al cancelar vuelve.
 - Inventario usa `contaclub_variantes_mover`.
-
-## Avisos de vencimiento por correo
-
-`08_avisos_correo.sql`, también en ContaClub y después del 01 al 07. Arranca
-apagado: se prende en Admin > Ajustes con la clave de Resend (permiso "Sending
-access"), que queda cifrada en Vault. El dominio `contaclub.online` tiene que
-estar verificado en Resend; los correos salen de `avisos@contaclub.online`.
-
-- Se envían a las 9 a. m. (Colombia): 2 días antes de terminar la prueba, 5 días
-  antes de vencer el plan, y el mismo día. Una vez por fecha de vencimiento.
-- A las 10, 11 y 12 solo se reintentan los que fallaron.
-- No se escribe a pausados, al plan por %, ni a quien tiene un comprobante por
-  revisar. La regla del comprobante es la misma de `comprobanteNuevo` en `admin.js`.
-- Queda registro en `contaclub_avisos`; el Admin muestra los últimos.

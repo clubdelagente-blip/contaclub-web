@@ -1,5 +1,5 @@
 -- Panel de administración: solo el Admin ve el resumen, los gastos y registra implementaciones.
-alter table auth.users add column if not exists email text, add column if not exists last_sign_in_at timestamptz;
+alter table auth.users add column email text, add column last_sign_in_at timestamptz;
 alter table public.aliados alter column contaclub_standalone set default true;
 insert into auth.users (id, created_at, email) values ('d0000000-0000-0000-0000-000000000009', now(), 'x@x.co');
 insert into public.aliados (id, user_id, nombre, contaclub_implementacion_pagada) values ('e9000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000009', 'Prueba', false);

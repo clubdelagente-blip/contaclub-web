@@ -47,7 +47,7 @@ async function iniciar() {
   document.addEventListener("click", async (e) => { if (e.target.closest("[data-salir]")) { await supabase.auth.signOut(); location.href = "login.html"; } });
   document.addEventListener("input", (e) => { if (e.target.matches("[data-plata]")) { const v = numero(e.target.value); e.target.value = v ? v.toLocaleString("es-CO") : ""; } });
   // Al volver a la pestaña se ponen al día los datos, si no hay nada abierto.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#f-avisos") && !$("dialog[open]") && !$("#vista").contains(document.activeElement?.closest("input, select"))) refrescar(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("dialog[open]") && !$("#vista").contains(document.activeElement?.closest("input, select"))) refrescar(); });
   await cargar(); pintar();
 }
 async function cargar() {
@@ -205,35 +205,13 @@ const VISTAS = {
       <strong>${precio(p)}</strong><small>${[p.mensualidad != null ? `al mes. Descuento: ${[3, 6, 12].map(m => `${descuento(p, m)}%`).join(", ")}` : "", p.minimo_mensual ? `mínimo ${COP(p.minimo_mensual)} al mes` : "", p.umbral_facturacion ? `desde ${COP(p.umbral_facturacion)} en ventas` : ""].filter(Boolean).join(", ")}</small>
       <p>${c} ${c === 1 ? "negocio" : "negocios"}</p>${car.length ? `<details><summary>Lo que incluye (${car.length})</summary><ul>${car.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}<button type="button" class="btn btn--linea" data-plan="${p.id}">Editar</button></article>`; }).join("")}</div>`,
 
-  ajustes: () => `<header class="cab"><div><h1>Ajustes</h1><p>Tu llave de cobro y los avisos a los negocios</p></div></header>
+  ajustes: () => `<header class="cab"><div><h1>Ajustes</h1><p>Dónde te pagan los negocios</p></div></header>
     <form class="bloque angosto" id="f-pago"><h2>Llave de cobro</h2><p class="bajo">La ven los negocios cuando van a pagar su plan.</p>
       <label class="campo"><span>Llave o número</span><input name="llave" autocomplete="off" value="${esc(config.llave_pago)}"></label>
       <div class="campo"><span>Código QR de pago</span><div class="qr"><i id="qr-ver">${/^https:\/\//i.test(config.llave_qr_url || "") ? `<img src="${esc(config.llave_qr_url)}" alt="QR actual">` : ""}</i><div><label class="btn btn--linea">${config.llave_qr_url ? "Cambiar imagen" : "Subir imagen"}<input class="oculto" type="file" accept="image/*" name="qr"></label>${config.llave_qr_url ? `<label class="chk"><input type="checkbox" name="quitar">Quitar el QR</label>` : ""}</div></div></div>
       <button class="btn btn--naranja">Guardar</button></form>
-    <form class="bloque angosto" id="f-avisos"><h2>Avisos por correo</h2><p class="bajo">Cargando…</p></form>
     <button type="button" class="btn btn--linea solo-cel" data-salir>Cerrar sesión</button>`,
 };
-/* ---------- Correos de vencimiento (supabase/08_avisos_correo.sql) ---------- */
-const AVISO = { prueba_2: "Su prueba está por terminar", prueba_0: "Su prueba terminaba ese día", plan_5: "Su plan está por vencer", plan_0: "Su plan vencía ese día", muestra: "Muestra" };
-const falloCorreo = (e) => /domain is not verified/i.test(e) ? "El dominio no está verificado en Resend" : /^401|^403|api key/i.test(e) ? "Resend no aceptó la clave" : /^429/.test(e) ? "Se llegó al límite de correos de hoy" : /^422/.test(e) ? "La dirección no es válida" : "No se pudo enviar";
-async function verAvisos(f) {
-  const { data: a, error } = await supabase.rpc("contaclub_avisos_ver"); if (!f.isConnected) return;
-  if (error) { f.innerHTML = `<h2>Avisos por correo</h2><p class="bajo">Falta correr el SQL 08 en Supabase para prenderlos.</p>`; return; }
-  const l = a.ultimos.slice(0, 8), ESTADO = { enviado: ["Enviado", "v"], enviando: ["Enviando", "a"], fallo: ["Falló", "r"] };
-  f.innerHTML = `<h2>Avisos por correo</h2><p class="bajo">Salen solos a las 9 de la mañana: cuando faltan 2 días de la prueba, 5 días del plan, y el día en que se acaban.</p>
-    <label class="chk"><input type="checkbox" name="activo" ${a.activo ? "checked" : ""}>Enviar avisos automáticos</label>
-    <label class="campo"><span>Clave de Resend</span><input name="clave" type="password" autocomplete="new-password" spellcheck="false" placeholder="${a.clave ? "Ya está guardada. Pega otra para cambiarla" : "re_…"}"></label>
-    <label class="campo"><span>¿A qué correo te responden?</span><input name="responder" type="email" autocomplete="off" value="${esc(a.responder)}"></label>
-    <div class="av-pie"><button class="btn btn--naranja">Guardar</button>${a.clave ? `<button type="button" class="btn btn--linea" data-muestra>Enviarme una muestra</button>` : ""}</div>
-    ${l.length ? `<h3>Últimos enviados</h3><ul class="av-l">${l.map(x => `<li><span><b>${esc(x.nombre || "Para ti")}</b><small>${AVISO[x.tipo] || ""}. ${esc(x.correo)}, ${fecha(dia(x.en), { day: "numeric", month: "short" })}</small>${x.estado === "fallo" ? `<small class="av-mal">${falloCorreo(x.error || "")}</small>` : ""}</span><span class="pill pill--${ESTADO[x.estado][1]}">${ESTADO[x.estado][0]}</span></li>`).join("")}</ul>` : ""}`;
-  f.onsubmit = (e) => { e.preventDefault(); ocupar($("button", f), "Guardando…", async () => { const { error: mal } = await supabase.rpc("contaclub_avisos_guardar", { p_activo: f.activo.checked, p_responder: f.responder.value, p_clave: f.clave.value || null }); if (mal) throw mal; aviso("Guardado"); await verAvisos(f); }); };
-  const m = $("[data-muestra]", f); if (m) m.onclick = () => ocupar(m, "Enviando…", async () => {
-    const { data, error: mal } = await supabase.rpc("contaclub_avisos_probar"); if (mal) throw mal;
-    await new Promise(r => setTimeout(r, 4000)); const u = (await verAvisos(f))?.ultimos[0]; // mientras Resend responde
-    u?.estado === "fallo" ? aviso(falloCorreo(u.error || ""), true) : aviso(`Muestra enviada a ${data}`);
-  });
-  return a;
-}
 const pasa = (n, f) => f === "todos" || (f === "activos" ? pagando(n) : n.estado === f);
 const mensajeCobro = (n, c) => `Hola, ${n.nombre}. Tu cobro de ContaClub de ${mesLargo(c.mes.slice(0, 7))} es de ${COP(c.monto_cobro)}.${config.llave_pago ? ` Puedes pagarlo a la llave ${config.llave_pago}.` : ""} Cuando lo hagas, envíanos el comprobante por aquí.`;
 function porHacer() {
@@ -253,7 +231,6 @@ function pintar(navego) {
   const id = VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumen", v = $("#vista"), nueva = id !== anterior;
   v.innerHTML = VISTAS[id](); v.classList.toggle("sin-entrada", !nueva); anterior = id;
   $$("#nav a").forEach(a => a.getAttribute("href") === "#" + id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  const av = $("#f-avisos", v); if (av) verAvisos(av);
   const ap = negocios.filter(n => n.estado === "aprobar").length; $("#nav-n").hidden = !ap; $("#nav-n").textContent = ap;
   if (nueva) { scrollTo(0, 0); const c = $("[data-cuenta]", v); if (c) contar(c, +c.dataset.cuenta); }
   if (navego === true) v.focus({ preventScroll: true });
@@ -282,7 +259,7 @@ vista.addEventListener("click", (e) => {
 vista.addEventListener("input", (e) => { if (e.target.id === "busca") { busca = e.target.value; const p = e.target.selectionStart; pintar(); const i = $("#busca"); i.focus(); i.setSelectionRange(p, p); } });
 vista.addEventListener("change", (e) => { if (e.target.name === "qr" && e.target.files[0]) { $("#qr-ver").innerHTML = `<img src="${URL.createObjectURL(e.target.files[0])}" alt="QR nuevo">`; if (e.target.form.quitar) e.target.form.quitar.checked = false; } });
 vista.addEventListener("submit", (e) => {
-  const f = e.target; if (f.id !== "f-pago") return; e.preventDefault();
+  e.preventDefault(); const f = e.target;
   ocupar($("button:not([type])", f), "Guardando…", async () => {
     const cambios = { llave_pago: f.llave.value.trim() || null }, img = f.qr.files[0];
     if (img) {
