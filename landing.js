@@ -26,13 +26,19 @@
       if (p < 1) requestAnimationFrame(paso);
     })(t0);
   }
-  const platoHtml = (p, demo) => `
-    <article class="plato" style="--f1:${p.fondo[0]};--f2:${p.fondo[1]}">
-      <svg class="plato__arte" viewBox="0 0 300 300" aria-hidden="true">${window.PLATOS[p.arte]}</svg>
-      <div class="plato__info">${demo ? `<button type="button" class="elegir" aria-label="Elegir ${p.nombre}">Elegir</button>` : `<span class="elegir">Elegir</span>`}
-        <br><span>${COP(p.precio)}</span><strong>${p.nombre}</strong><p>${p.detalle}</p></div>
-      ${demo ? `<button type="button" class="corazon" aria-pressed="false" aria-label="Me gusta ${p.nombre}"><svg viewBox="0 0 24 24"><path d="M12 20S3.500 15 3.500 9A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2c0 6-8.500 11-8.500 11z"/></svg></button>` : ""}
+  const ICO = {
+    corazon: "M12 20S3.5 15 3.5 9A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 2c0 6-8.5 11-8.5 11z",
+    chat: "M4 5h16v11H10l-4.5 4v-4H4z", compartir: "M4 12v7h16v-7M12 15V4M8 7.5L12 4l4 3.5",
+  };
+  const ico = (n) => `<svg viewBox="0 0 24 24"><path d="${ICO[n]}"/></svg>`;
+  const productoHtml = (p, demo, i) => `
+    <article class="plato">
+      <img src="fotos/${p.foto}.webp" alt="${demo ? p.nombre : ""}"${i ? ' loading="lazy"' : ""}>
+      <div class="plato__info">${demo ? `<button type="button" class="elegir" aria-label="Elegir ${p.nombre}">Elegir</button>` : `<b class="elegir">Elegir</b>`}
+        <span>${COP(p.precio)}</span><strong>${p.nombre}</strong><small>${p.detalle}</small></div>
+      <div class="acciones">${demo ? `<button type="button" aria-pressed="false" aria-label="Me gusta ${p.nombre}">${ico("corazon")}</button>` : `<span>${ico("corazon")}</span>`}<span aria-hidden="true">${ico("chat")}</span><span aria-hidden="true">${ico("compartir")}</span></div>
     </article>`;
+  const arribaHtml = (n) => `<div class="feed__arriba" style="--neg:${n.color}"><span class="feed__logo">${n.nombre.split(" ").pop()[0]}</span><div class="feed__cats">${n.productos.map((p, i) => `<span aria-current="${!i}">${p.cat}</span>`).join("")}</div></div>`;
 
   /* ---------- Navegación, título y cinta ---------- */
   const nav = $("nav");
@@ -45,12 +51,10 @@
     titulo.setAttribute("aria-label", texto);
     titulo.innerHTML = texto.split(" ").map((p, i) => `<span class="pal" aria-hidden="true"><span style="--i:${i}">${p}</span></span>`).join(" ");
   }
-  $("cinta").innerHTML = Array(4).fill(["Restaurantes", "Cafés", "Heladerías", "Pizzerías", "Panaderías", "Comidas rápidas", "Bares", "Juguerías"].map((t) => `<span>${t}</span>`).join("")).join("");
-
   // QR decorativo: no lleva a ninguna parte
   (function () {
     const n = 21; let r = "";
-    const ojo = (x, y) => `<rect x="${x + .5}" y="${y + .5}" width="6" height="6" rx="1.800" fill="none" stroke="currentColor"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx=".9" fill="#FF6A3D"/>`;
+    const ojo = (x, y) => `<rect x="${x + .5}" y="${y + .5}" width="6" height="6" rx="1.8" fill="none" stroke="currentColor"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx=".9" fill="#FF6A3D"/>`;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       if ((x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12)) continue;
       if ((x * 7 + y * 13 + x * y * 5) % 11 < 5) r += `<rect x="${x + .07}" y="${y + .07}" width=".86" height=".86" rx=".25"/>`;
@@ -58,48 +62,61 @@
     $("qr").innerHTML = `<svg viewBox="0 0 21 21" fill="currentColor">${r}${ojo(0, 0)}${ojo(14, 0)}${ojo(0, 14)}</svg>`;
   })();
 
-  /* ---------- Escena: el viaje de un pedido ---------- */
-  const escena = $("escena"), feedH = $("hero-feed"), pasos = [...$("pasos").children];
-  const menu = [NEGOCIOS[0].platos[0], NEGOCIOS[2].platos[0], NEGOCIOS[1].platos[0], NEGOCIOS[3].platos[0]];
-  // El primero se repite al final para que la vuelta no se note
-  feedH.innerHTML = [...menu, menu[0]].map((p) => platoHtml(p)).join("");
-  let pausado = false, visible = true, total = 384000;
-  const poner = (n, marcador) => { escena.dataset.paso = n; pasos.forEach((li, i) => li.classList.toggle("is-on", i < marcador)); };
+  /* ---------- Escena: el viaje de un pedido, en cuatro negocios ---------- */
+  const escena = $("escena");
+  const casos = ["restaurante", "bar", "ropa", "barberia"].map((id) => NEGOCIOS.find((n) => n.id === id));
+  const base = [412000, 1240000, 874000, 325000];
+  $("fondos").innerHTML = "<i></i>".repeat(casos.length);
+  $("rubros").innerHTML = casos.map((n) => `<li>${n.boton}</li>`).join("");
+  const fondos = [...$("fondos").children], rubros = [...$("rubros").children];
+  const cargar = (k) => { const n = casos[k % casos.length]; fondos[k % casos.length].style.backgroundImage ||= `url(fotos/${n.fondo}.webp)`; new Image().src = `fotos/${n.productos[0].foto}.webp`; };
+  const filaHtml = (p, lugar, estado, nuevo) => `<li class="${nuevo ? "nuevo" : ""}"><img src="fotos/${p.foto}.webp" alt=""><div><b>${lugar}</b><small>${estado}</small></div><span>${COP(p.precio)}</span></li>`;
+  function montar(k) {
+    const n = casos[k], [p, q, r] = n.productos;
+    const otro = (x) => n.lugar.startsWith("Mesa") ? `Mesa ${x}` : "Para recoger";
+    cargar(k);
+    fondos.forEach((f, i) => f.classList.toggle("is-on", i === k));
+    rubros.forEach((f, i) => f.classList.toggle("is-on", i === k));
+    $("c-plato").innerHTML = productoHtml(p) + arribaHtml(n);
+    $("c-fondo").style.backgroundImage = `url(fotos/${n.fondo}.webp)`;
+    $("c-lugar").textContent = `${n.lugar}, ${COP(p.precio)}`;
+    $("p-nombre").textContent = n.nombre;
+    $("p-total").textContent = COP(base[k]);
+    $("p-lista").innerHTML = filaHtml(q, otro(1), "Entregado") + filaHtml(r, otro(9), "Entregado");
+  }
+  function llegar(k) {
+    const n = casos[k], p = n.productos[0], lista = $("p-lista");
+    lista.insertAdjacentHTML("afterbegin", filaHtml(p, n.lugar, "Nuevo pedido", true));
+  }
+  let pausado = false, visible = true;
+  const poner = (n) => { escena.dataset.paso = n; };
   async function tramo(ms) {
     for (let t = 0; t < ms; t += 100) { await espera(100); while (pausado || !visible || document.hidden) await espera(200); }
   }
   async function viaje() {
-    let i = 0;
-    for (;;) {
-      poner(1, 1); await tramo(1300);
-      i++; feedH.style.transition = ""; feedH.style.transform = `translateY(-${i * 100}%)`;
-      poner(2, 2); await tramo(1300);
-      const p = menu[i % menu.length];
-      poner(3, 2); await tramo(550);
-      $("aviso-plato").textContent = p.nombre; $("caja-mas").textContent = "+ " + COP(p.precio);
-      poner(4, 3); await tramo(1500);
-      contar($("caja-total"), total, total + p.precio); total += p.precio;
-      escena.style.setProperty("--hoy", Math.min(1, .5 + i * .125));
-      poner(5, 4); await tramo(2600);
-      if (i === menu.length) {
-        i = 0; total = 384000;
-        feedH.style.transition = "none"; feedH.style.transform = "none";
-        $("caja-total").textContent = COP(total); escena.style.setProperty("--hoy", .5); void feedH.offsetHeight;
-      }
+    for (let k = 0; ; k = (k + 1) % casos.length) {
+      if (k || escena.dataset.vuelta) { poner(1); await tramo(250); montar(k); }
+      escena.dataset.vuelta = 1;
+      poner(1); await tramo(1700);
+      poner(2); cargar(k + 1); await tramo(1700);
+      poner(3); await tramo(450);
+      poner(4); await tramo(550);
+      llegar(k); await tramo(700);
+      const p = casos[k].productos[0];
+      contar($("p-total"), base[k], base[k] + p.precio, 1000);
+      poner(5); await tramo(3000);
     }
   }
-  if (quieto) poner(5, 4);
+  montar(0);
+  if (quieto) { llegar(0); $("p-total").textContent = COP(base[0] + casos[0].productos[0].precio); }
   else {
+    poner(1);
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(escena);
-    setTimeout(viaje, 1300);
+    setTimeout(viaje, 900);
     $("pausa").addEventListener("click", (e) => {
       pausado = !pausado;
       e.currentTarget.setAttribute("aria-label", pausado ? "Reanudar animación" : "Pausar animación");
-      e.currentTarget.querySelector("path").setAttribute("d", pausado ? "M8 5.500v13l10-6.500z" : "M9 6v12M15 6v12");
-    });
-    if (matchMedia("(hover: hover) and (pointer: fine)").matches) $("inicio").addEventListener("pointermove", (e) => {
-      escena.style.setProperty("--mx", (e.clientX / innerWidth - .5).toFixed(3));
-      escena.style.setProperty("--my", (e.clientY / innerHeight - .5).toFixed(3));
+      e.currentTarget.querySelector("path").setAttribute("d", pausado ? "M8 5.5v13l10-6.5z" : "M9 6v12M15 6v12");
     });
   }
 
@@ -116,10 +133,10 @@
   function abrirNegocio(n) {
     $("tipos").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === n.id));
     demo.style.setProperty("--neg", n.color);
-    $("feed-logo").textContent = n.letra;
-    feed.innerHTML = n.platos.map((p) => platoHtml(p, true)).join("");
+    $("feed-logo").textContent = n.nombre.split(" ").pop()[0];
+    feed.innerHTML = n.productos.map((p, i) => productoHtml(p, true, i)).join("");
     feed.scrollTop = 0;
-    cats.innerHTML = n.platos.map((p, i) => `<button type="button" data-i="${i}">${p.cat}</button>`).join("");
+    cats.innerHTML = n.productos.map((p, i) => `<button type="button" data-i="${i}">${p.cat}</button>`).join("");
     cuenta = []; pintarPedido();
     const platos = [...feed.children];
     vigia?.disconnect();
@@ -133,8 +150,8 @@
     platos.forEach((p) => vigia.observe(p));
     platos.forEach((el, i) => {
       const b = el.querySelector(".elegir");
-      b.addEventListener("click", () => { cuenta.push(n.platos[i].precio); pintarPedido(); b.textContent = "Agregado"; setTimeout(() => { b.textContent = "Elegir"; }, 1100); });
-      const c = el.querySelector(".corazon");
+      b.addEventListener("click", () => { cuenta.push(n.productos[i].precio); pintarPedido(); b.textContent = "Agregado"; setTimeout(() => { b.textContent = "Elegir"; }, 1100); });
+      const c = el.querySelector(".acciones button");
       c.addEventListener("click", () => c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") !== "true"));
     });
   }
@@ -148,7 +165,7 @@
   abrirNegocio(NEGOCIOS[0]);
 
   /* ---------- Entradas al hacer scroll ---------- */
-  $("sellos").innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="--n:${i}"></i>`).join("");
+  $("sellos").innerHTML = Array.from({ length: 10 }, (_, i) => `<i class="${i < 7 ? "on" : ""}" style="--n:${i}"></i>`).join("");
   const ver = new IntersectionObserver((es) => es.forEach((e) => {
     if (!e.isIntersecting) return;
     ver.unobserve(e.target); e.target.classList.add("is-in");

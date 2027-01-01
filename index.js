@@ -28,7 +28,7 @@ function planHtml(p, recomendado) {
   const fijo = p.mensualidad != null;
   const impl = Number(p.implementacion || 0);
   const para = p.nivel === 1 ? "Para ordenar tus ventas y tus cuentas desde el mostrador."
-    : fijo ? "Para que tus clientes pidan solos desde la mesa."
+    : fijo ? "Para que tus clientes pidan solos desde su celular."
     : "Para que te lo dejemos montado y pagues según vendes.";
   const nota = fijo
     ? (impl ? `Más ${COP(impl)} de implementación, una sola vez.` : "Sin costo de instalación ni comisión por pedido.")
