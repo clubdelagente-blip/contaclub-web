@@ -6,7 +6,7 @@
    carta y los pedidos del día. Los precios los pone la base.
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
-import { crearPedido } from './tomar-pedido.js?v=1';
+import { crearPedido } from './tomar-pedido.js?v=2';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

@@ -13,7 +13,8 @@
   <link rel="stylesheet" href="https://elclubdelagente.com/estilos.css?v=23">
   <link rel="stylesheet" href="https://elclubdelagente.com/dashboard.css?v=62">
   <link rel="stylesheet" href="app.css?v=12">
-  <link rel="stylesheet" href="panel.css?v=4">
+  <link rel="stylesheet" href="panel.css?v=5">
+  <link rel="stylesheet" href="inicios.css?v=1">
   <link rel="stylesheet" href="tomar-pedido.css?v=1">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
@@ -229,7 +230,7 @@
         <button type="button" id="conta-pedido-volumen-probar" class="btn" style="padding:6px 12px;font-size:12.5px">Probar</button>
       </div>
       <div class="card" style="margin-bottom:12px;padding-bottom:12px">
-        <div class="card__head"><span class="card__title">Pedidos</span></div>
+        <div class="card__head"><span class="card__title" data-voz="ventas">Pedidos</span></div>
         <div id="conta-carta-pedidos-list" style="padding:4px 0"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></div>
       </div>
     </div>
@@ -283,7 +284,7 @@
             </div>
             <div style="flex:1;min-width:220px">
               <span class="cc-estado"><span class="cc-estado__dot"></span>Carta activa</span>
-              <p style="font-size:13px;color:var(--tinta-60);line-height:1.6;margin:0 0 12px">Imprime este código y ponlo en tus mesas o mostrador. Tus clientes lo escanean, escogen de tu carta y el pedido te llega a "Pedidos".</p>
+              <p style="font-size:13px;color:var(--tinta-60);line-height:1.6;margin:0 0 12px">Imprime este código y ponlo en tus mesas o mostrador. Tus clientes lo escanean, escogen de tu carta y el pedido te llega a "<span data-voz="ventas">Pedidos</span>".</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <a id="conta-carta-descargar" class="btn btn--secundario" download="carta-qr.png">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -654,10 +655,10 @@
   <!-- Reusa 100% de la lógica de Mi Contabilidad de El Club de la Gente,
        cargada cruzado: cero código duplicado. Mismo ?v= que use
        Perfil.html en cada momento. -->
-  <script type="module" src="https://elclubdelagente.com/dashboard.js?v=328"></script>
+  <script type="module" src="https://elclubdelagente.com/dashboard.js?v=329"></script>
   <script type="module" src="aviso-cobro.js?v=3"></script>
-  <script type="module" src="panel.js?v=4"></script>
-  <script type="module" src="premium.js?v=1"></script>
+  <script type="module" src="panel.js?v=5"></script>
+  <script type="module" src="premium.js?v=2"></script>
 
   <!-- Red de seguridad propia de esta página: dashboard.js bloquea el
        scroll del body mientras hay un modal abierto (bloquearScroll/

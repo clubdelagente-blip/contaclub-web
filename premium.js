@@ -110,7 +110,7 @@ function ajustar(x) {
 }
 // En Inicio, lo que hay que comprar. panel.js ya dibujó la pestaña.
 function avisarPocos() {
-  const l = cosas().filter(poco); if (!l.length) return;
+  const l = cosas().filter(poco); if (!l.length || $(".es-stock")) return; // algunos tipos ya lo muestran en su Inicio
   const b = Object.assign(document.createElement("button"), { type: "button", className: "pocos" });
   b.innerHTML = `<b>${l.some(x => x.hay <= 0) ? "Se acabó o queda poco" : "Queda poco"}</b><span>${esc(l.slice(0, 4).map(x => x.nombre).join(", "))}${l.length > 4 ? ` y ${l.length - 4} más` : ""}</span>`;
   b.onclick = () => $('[data-contasub="inventario"]').click(); $(".ini-acc")?.after(b);

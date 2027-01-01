@@ -6,10 +6,13 @@
    nada. La configuración guiada vive en empezar.html.
    ============================================================ */
 import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
-import { abrirPedido, refrescarPedido } from './tomar-pedido.js?v=1';
+import { abrirPedido, refrescarPedido } from './tomar-pedido.js?v=2';
+import { claseDe, ordenarMenu, vendeSinPedido, datosHoy, bloquesDe } from './inicios.js?v=1';
 
 // dashboard.js abre esta pantalla en "Nuevo pedido" y la pone al día.
-window.ccTomarPedido = abrirPedido; window.ccRefrescarPedido = refrescarPedido;
+// mesaPedida: la mesa que se tocó en Inicio.
+let mesaPedida = null;
+window.ccTomarPedido = (o) => { abrirPedido(o, mesaPedida); mesaPedida = null; }; window.ccRefrescarPedido = refrescarPedido;
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -52,7 +55,7 @@ const guiaDe = (v, tipo, publica) => [
 /* ---------- En espera: negocio elegido, pago sin aprobar ---------- */
 document.addEventListener("conta:espera", ({ detail: { negocio, publica, pruebaHasta, revisar } }) => {
   const tipo = tipoNegocio(negocio.carta_tipo_negocio), v = tipo.voz, pagado = !!negocio.contaclub_implementacion_comprobante_url;
-  palabras(tipo);
+  palabras(tipo, claseDe(negocio.carta_tipo_negocio, tipo));
   const logo = $("#contaclub-logo"); if (!$("img", logo)) logo.textContent = (negocio.nombre.trim()[0] || "").toUpperCase();
   $$("[data-contasub]", nav).forEach(b => { if (b.dataset.contasub !== "inicio") { b.disabled = true; b.title = "Se abre al activar tu cuenta"; } });
   const linea = [[pruebaHasta ? "Prueba de 7 días" : "Negocio creado", "is-hecho"], pagado ? ["Comprobante recibido", "is-hecho"] : ["Pago", "is-ahora"], ["Revisión", pagado ? "is-ahora" : ""], ["Cuenta activa", ""]];
@@ -70,8 +73,8 @@ document.addEventListener("conta:espera", ({ detail: { negocio, publica, pruebaH
 /* ---------- Inicio ---------- */
 let ultimaVenta = null;
 document.addEventListener("conta:datos", ({ detail: d }) => {
-  const tipo = tipoNegocio(d.negocio.carta_tipo_negocio), v = tipo.voz, publica = d.nivel !== 1;
-  palabras(tipo);
+  const tipo = tipoNegocio(d.negocio.carta_tipo_negocio), v = tipo.voz, publica = d.nivel !== 1, clase = claseDe(d.negocio.carta_tipo_negocio, tipo);
+  palabras(tipo, clase);
   const logo = $("#contaclub-logo"), inicial = ($("#contaclub-negocio-nombre").textContent.trim()[0] || "").toUpperCase();
   if (!$("img", logo)) logo.textContent = inicial;
   const hoy = new Date(), dia = (n) => { const x = new Date(hoy); x.setDate(x.getDate() - n); return x; };
@@ -79,7 +82,6 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
   const semana = [6, 5, 4, 3, 2, 1, 0].map(n => ({ f: dia(n), v: venta(iso(dia(n))) })), tope = Math.max(1, ...semana.map(x => x.v));
   const deHoy = semana[6].v, ayer = semana[5].v;
   const mes = iso(hoy).slice(0, 7), ent = suma(d.ingresos.filter(i => String(i.fecha).startsWith(mes))), sal = suma(d.gastos.filter(g => String(g.fecha).startsWith(mes)));
-  const pend = d.pedidos.filter(p => p.created_at && iso(new Date(p.created_at)) === iso(hoy) && p.estado !== "cancelado" && !(p.estado === "entregado" && p.pagado));
   const visto = (p) => { try { return (JSON.parse(localStorage.getItem("cc_pasos_" + d.negocioId)) || []).includes(p); } catch { return false; } };
   const guia = guiaDe(v, tipo, publica), listos = { productos: d.productos.length > 0, diseno: visto("diseno"), cobros: !!d.negocio.tienda_llave_pago || visto("cobros"), cuentas: visto("cuentas"), listo: visto("fiesta") };
   const pasos = [...guia.map(([id, t, s]) => [listos[id], t, s, `empezar.html#${id}`]),
@@ -87,7 +89,7 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
   // A quien ya viene vendiendo no se le muestra la guía.
   const guiar = d.ingresos.length < 5 && pasos.some(p => !p[0]), sigue = pasos.find(p => !p[0]);
   const hechos = pasos.filter(p => p[0]).length, acciones = [
-    [`Nuevo pedido`, '<path d="M12 5v14M5 12h14"/>', ["pedido", null, "#conta-nuevo-pedido-btn"]],
+    [vendeSinPedido(clase) ? "Nueva venta" : "Nuevo pedido", '<path d="M12 5v14M5 12h14"/>', ["pedido", null, "#conta-nuevo-pedido-btn"]],
     ["Anotar gasto", '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9h6"/>', ["balance", null, "#conta-gasto-add"]],
     [`Agregar ${v.cosa}`, '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>', ["carta", "catalogo", "#conta-carta-producto-add"]],
   ];
@@ -99,15 +101,16 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
         return `<li class="${ok ? "is-hecho" : pasos[i] === sigue ? "es-sigue" : ""}">${typeof va === "string" ? `<a href="${va}">${dentro}</a>` : `<button type="button" data-paso="${i}">${dentro}</button>`}</li>`;
       }).join("")}</ol></section>` : ""}
     <section class="ini-hoy"><div><h2>Vendiste hoy</h2><strong id="ini-total">${COP(deHoy)}</strong><p>${deHoy ? (ayer ? `Ayer cerraste en ${COP(ayer)}` : "Ayer no registraste ventas") : "Las ventas de tu carta aparecen aquí solas"}</p></div>
-      <ol class="ini-semana" aria-label="Ventas de los últimos siete días">${semana.map((x, i) => `<li class="${i === 6 ? "es-hoy" : ""}" title="${x.f.toLocaleDateString("es-CO", { weekday: "long", day: "numeric" })}: ${COP(x.v)}"><i style="--h:${(x.v / tope).toFixed(3)};--i:${i}"></i><span aria-hidden="true">${i === 6 ? "Hoy" : x.f.toLocaleDateString("es-CO", { weekday: "short" }).slice(0, 3)}</span><span class="solo-lector">${COP(x.v)}</span></li>`).join("")}</ol></section>
+      <ol class="ini-semana" aria-label="Ventas de los últimos siete días">${semana.map((x, i) => `<li class="${i === 6 ? "es-hoy" : ""}" title="${x.f.toLocaleDateString("es-CO", { weekday: "long", day: "numeric" })}: ${COP(x.v)}"><i style="--h:${(x.v / tope).toFixed(3)};--i:${i}"></i><span aria-hidden="true">${i === 6 ? "Hoy" : x.f.toLocaleDateString("es-CO", { weekday: "short" }).slice(0, 3)}</span><span class="solo-lector">${COP(x.v)}</span></li>`).join("")}</ol>
+      <dl class="tp-datos">${datosHoy(clase, d).map(([t, n]) => `<div><dt>${t}</dt><dd>${n}</dd></div>`).join("")}</dl></section>
     <div class="ini-acc">${acciones.map(([t, i], k) => `<button type="button" data-acc="${k}">${ico(i)}${esc(t)}</button>`).join("")}${publica ? `<a href="Carta.html?aliado=${esc(d.negocioId)}" target="_blank" rel="noopener">${ico('<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>')}Ver mi ${v.carta === "Catálogo" ? "catálogo" : "carta"}</a>` : ""}</div>
-    <section class="ini-caja"><header><h2>Por atender</h2><button type="button" class="ini-link" data-ver="pedido">Ver pedidos</button></header>
-      ${pend.length ? `<ul class="ini-ped">${pend.slice(0, 4).map(p => `<li><span><b>${esc(p.mesa_nombre || p.cliente_nombre || "Pedido")}</b><small>${esc((Array.isArray(p.items) ? p.items : []).map(i => `${i.cantidad} ${i.nombre}`).join(", "))}</small></span><span class="ini-monto">${COP(p.monto_total)}<small>${p.pagado ? "Pagado" : "Por cobrar"}</small></span></li>`).join("")}</ul>${pend.length > 4 ? `<p class="ini-nada">Y ${pend.length - 4} más.</p>` : ""}` : `<p class="ini-nada">No tienes pedidos pendientes. Cuando llegue uno, suena un aviso.</p>`}</section>
-    <section class="ini-caja"><header><h2>${mayus(hoy.toLocaleDateString("es-CO", { month: "long" }))}</h2><button type="button" class="ini-link" data-ver="balance">Ver cuentas</button></header>
+    ${bloquesDe(clase, d)}
+    <section class="ini-caja tp-ancho tp-mes"><header><h2>${mayus(hoy.toLocaleDateString("es-CO", { month: "long" }))}</h2><button type="button" class="ini-link" data-ver="balance">Ver cuentas</button></header>
       <dl class="ini-mes"><div><dt>Entró</dt><dd>${COP(ent)}</dd></div><div><dt>Salió</dt><dd>${COP(sal)}</dd></div><div class="total"><dt>Va quedando</dt><dd>${COP(ent - sal)}</dd></div></dl></section>
   </div>`;
   $$("[data-acc]", caja).forEach(b => b.onclick = () => ir(...acciones[b.dataset.acc][2]));
   $$("[data-paso]", caja).forEach(b => b.onclick = () => ir(...pasos[b.dataset.paso][3]));
+  $$("[data-mesa]", caja).forEach(b => b.onclick = () => { mesaPedida = b.dataset.mesa; $("#conta-nuevo-pedido-btn").click(); });
   $$("[data-ver]", caja).forEach(b => b.onclick = () => ir(b.dataset.ver));
   if (ultimaVenta !== null && ultimaVenta === deHoy) caja.classList.add("sin-entrada");
   else { caja.classList.remove("sin-entrada"); contar($("#ini-total"), ultimaVenta || 0, deHoy); }
@@ -121,11 +124,17 @@ function contar(el, de, a) {
 }
 
 // "Carta" es catálogo en una tienda; los "insumos" son mercancía o productos.
-function palabras(tipo) {
+function palabras(tipo, clase) {
+  ordenarMenu(clase);
+  const ventas = vendeSinPedido(clase);
+  $('[data-contasub="pedido"] span').textContent = SECCIONES.pedido[0] = ventas ? "Ventas" : "Pedidos";
+  $("#conta-nuevo-pedido-btn").textContent = ventas ? "Nueva venta" : "Nuevo pedido"; $$('[data-voz="ventas"]').forEach(x => x.textContent = SECCIONES.pedido[0]);
+  $('[data-contasub="costos"] span').textContent = SECCIONES.costos[0] = ventas ? "Costos" : "Recetas y costos";
+  if (clase === "bar") $("#cos-insumos-p").textContent = "Lo que compras para preparar: licores, mezcladores, hielo, fruta.";
   const v = tipo.voz, cat = v.carta === "Catálogo";
   $('[data-contasub="carta"] span').textContent = v.carta; SECCIONES.carta[0] = v.carta;
   $$('[data-voz="cosas"]').forEach(x => x.textContent = mayus(v.cosas));
-  if ($('[data-contasub="carta"]').classList.contains("is-on")) titular("carta");
+  const abierta = $("#contasub-nav .is-on[data-contasub]")?.dataset.contasub; if (abierta && abierta !== "inicio") titular(abierta);
   if (tipo.familia !== "comercio" && tipo.familia !== "servicio") return;
   $("#cos-insumos").textContent = cat ? "Lo que compras" : "Productos que usas";
   $("#cos-insumos-p").textContent = cat ? "La mercancía y los empaques que compras para vender." : "Lo que gastas en cada servicio: cera, tinte, cuchillas, comisión.";

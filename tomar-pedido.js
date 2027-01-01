@@ -37,6 +37,8 @@ export function crearPedido(host, cfg) {
     <aside class="pos__cuenta" aria-label="Pedido"></aside><dialog class="pos__ven"></dialog><p class="pos__aviso" role="status" aria-live="polite"></p>`;
   const ven = $(".pos__ven", host), input = $("input", host), lado = $(".pos__cuenta", host), prods = $(".pos__prods", host);
 
+  // Una tienda o una barbería no hablan de pedidos, sino de ventas.
+  const venta = () => ["comercio", "servicio"].includes(tipoNegocio(d?.tipo).familia);
   const total = () => cuenta.reduce((s, x) => s + x.precio * x.n, 0), cuantos = () => cuenta.reduce((s, x) => s + x.n, 0);
   const lleva = (id) => cuenta.filter(x => x.id === id).reduce((s, x) => s + x.n, 0);
   const cabe = (p) => p.quedan === null || lleva(p.id) < p.quedan;
@@ -74,10 +76,10 @@ export function crearPedido(host, cfg) {
   }
   function pintarCuenta() {
     const n = cuantos(), m = d && laMesa(), debe = m ? cfg.debe?.(m) || 0 : 0, barra = $(".pos__barra", host), y = $(".pos__lin", lado)?.scrollTop || 0, foco = document.activeElement, campo = lado.contains(foco) && foco.name, pos = campo && foco.selectionStart;
-    barra.hidden = !n || !!fin; barra.innerHTML = `<span><b>${n}</b>Ver pedido</span><strong>${COP(total())}</strong>`; host.classList.toggle("con-cuenta", !!n);
-    if (fin) { lado.innerHTML = `<div class="pos__fin"><i>${CHULO}</i><h2>${esc(fin.titulo)}</h2>${fin.vueltas > 0 ? `<p>Entrega de vueltas</p><strong>${COP(fin.vueltas)}</strong>` : `<p>${esc(fin.texto)}</p>`}<button type="button" class="pos__b pos__b--n" data-a="otro">Tomar otro pedido</button><button type="button" class="pos__b" data-a="terminar">Ver pedidos</button></div>`; return; }
+    barra.hidden = !n || !!fin; barra.innerHTML = `<span><b>${n}</b>${venta() ? "Ver venta" : "Ver pedido"}</span><strong>${COP(total())}</strong>`; host.classList.toggle("con-cuenta", !!n);
+    if (fin) { lado.innerHTML = `<div class="pos__fin"><i>${CHULO}</i><h2>${esc(fin.titulo)}</h2>${fin.vueltas > 0 ? `<p>Entrega de vueltas</p><strong>${COP(fin.vueltas)}</strong>` : `<p>${esc(fin.texto)}</p>`}<button type="button" class="pos__b pos__b--n" data-a="otro">${venta() ? "Hacer otra venta" : "Tomar otro pedido"}</button><button type="button" class="pos__b" data-a="terminar">${venta() ? "Ver ventas" : "Ver pedidos"}</button></div>`; return; }
     const extra = (k, t, campos) => abierto[k] ? campos : `<button type="button" class="pos__mas" data-abre="${k}">+ ${t}</button>`;
-    lado.innerHTML = `<header><div><h2>${m ? esc(m.nombre) : d?.mesas.length ? "Mostrador" : "Pedido"}</h2>${debe ? `<p>Ya debe ${COP(debe)}</p>` : ""}</div>${n ? `<button type="button" class="pos__link" data-a="vaciar">Vaciar</button>` : ""}<button type="button" class="pos__x pos__baja" data-a="tapar" aria-label="Seguir agregando">${X}</button></header>
+    lado.innerHTML = `<header><div><h2>${m ? esc(m.nombre) : d?.mesas.length ? "Mostrador" : venta() ? "Venta" : "Pedido"}</h2>${debe ? `<p>Ya debe ${COP(debe)}</p>` : ""}</div>${n ? `<button type="button" class="pos__link" data-a="vaciar">Vaciar</button>` : ""}<button type="button" class="pos__x pos__baja" data-a="tapar" aria-label="Seguir agregando">${X}</button></header>
       ${n ? `<ul class="pos__lin">${cuenta.map((x, i) => `<li data-c="${x.c}"><div><b>${esc(x.nombre)}</b>${x.det ? `<small>${esc(x.det)}</small>` : ""}<small>${COP(x.precio)}${x.n > 1 ? " c/u" : ""}</small></div><div class="pos__mm"><button type="button" data-menos="${i}" aria-label="Quitar uno de ${esc(x.nombre)}">−</button><output>${x.n}</output><button type="button" data-mas="${i}" aria-label="Agregar uno de ${esc(x.nombre)}">+</button></div><strong>${COP(x.precio * x.n)}</strong></li>`).join("")}</ul>
         <div class="pos__extras">${extra("nota", "Nota", `<label><span>Nota</span><input name="nota" maxlength="200" autocomplete="off" placeholder="Sin cebolla" value="${esc(nota)}"></label>`)}${extra("cliente", "Cliente", `<label><span>Nombre del cliente</span><input name="cliente" maxlength="60" autocomplete="off" value="${esc(cliente)}"></label>${cfg.whatsapp ? `<label><span>WhatsApp, para sus sellos</span><input name="wa" type="tel" inputmode="numeric" maxlength="16" autocomplete="off" value="${esc(wa)}"></label>` : ""}`)}</div>`
       : `<div class="pos__vacia">${PLATO}<p>Toca ${voz().cosa === "servicio" ? "un servicio" : "un producto"} para agregarlo</p></div>`}
@@ -135,7 +137,7 @@ export function crearPedido(host, cfg) {
       const r = await cfg.enviar({ items: cuenta.map(x => ({ id: x.id, nombre: x.nombre, precio: x.precio, cantidad: x.n, opciones: x.opciones })), total: t, nota: nota.trim() || null, cliente: cliente.trim() || null, whatsapp: wa.replace(/\D/g, "") || null, mesa: m || null, metodo });
       const q = Number(r?.total ?? t);
       // Si cambió un precio mientras tanto, manda el total que guardó la base.
-      fin = { titulo: metodo ? "Pedido cobrado" : m ? `Enviado a ${m.nombre}` : "Pedido enviado", texto: q === t ? COP(q) : `El total quedó en ${COP(q)}. Un precio cambió.`, vueltas: recibido ? recibido - q : 0 };
+      fin = { titulo: metodo ? venta() ? "Venta cobrada" : "Pedido cobrado" : m ? `Enviado a ${m.nombre}` : "Pedido enviado", texto: q === t ? COP(q) : `El total quedó en ${COP(q)}. Un precio cambió.`, vueltas: recibido ? recibido - q : 0 };
       cuenta = []; nota = cliente = wa = mesa = cat = buscar = ""; input.value = ""; abierto = { nota: false, cliente: false }; if (ven.open) ven.close(); host.classList.add("es-abierta"); pintar(); $("[data-a=otro]", lado)?.focus();
     } catch (e) { if (!e.fuera) conError(e.message || "No se pudo guardar. Intenta de nuevo."); if (boton.isConnected) { boton.disabled = false; boton.textContent = texto; } }
     ocupado = false;
@@ -166,8 +168,9 @@ export function crearPedido(host, cfg) {
     datos(nuevo) {
       d = { tipo: nuevo.tipo, productos: nuevo.productos || [], grupos: nuevo.grupos || [], mesas: nuevo.mesas || [] };
       cuenta = cuenta.filter(x => { const p = d.productos.find(q => q.id === x.id); if (!p) return false; const ops = x.opciones.map(o => d.grupos.flatMap(g => g.opciones).find(y => y.id === o)); if (ops.some(o => !o)) return false; x.nombre = p.nombre; x.precio = Number(p.precio) + ops.reduce((s, o) => s + Number(o.precio || 0), 0); return true; });
-      if (!laMesa()) mesa = ""; if (cat && !cats().includes(cat)) cat = ""; pintar();
+      if (!laMesa()) mesa = ""; if (cat && !cats().includes(cat)) cat = ""; $(".pos__cab h1", host).textContent = venta() ? "Nueva venta" : "Nuevo pedido"; pintar();
     },
+    mesa: (id) => { if (d.mesas.some(m => m.id === id)) { mesa = id; fin = null; pintar(); } },
     mesas: () => { if (d) { pintarMesas(); if (!lado.contains(document.activeElement)) pintarCuenta(); } },
     error(t) { if (!d) $(".pos__nada", prods).textContent = t; },
   };
@@ -175,10 +178,10 @@ export function crearPedido(host, cfg) {
 
 /** En el panel se abre encima de todo. Si se cierra sin enviar, lo que llevaba sigue ahí. */
 let ventana = null, pos = null, deQuien = null, opciones = null;
-export function abrirPedido(o) {
+export function abrirPedido(o, mesa) {
   opciones = o;
   if (!ventana) { ventana = document.createElement("dialog"); ventana.className = "pos-ventana"; document.body.append(ventana); ventana.addEventListener("close", () => { document.documentElement.style.overflow = ""; if (history.state?.pedido) history.back(); }); addEventListener("popstate", () => { if (ventana.open) ventana.close(); }); }
   if (deQuien !== o.negocioId) { ventana.innerHTML = "<div></div>"; deQuien = o.negocioId; pos = crearPedido(ventana.firstElementChild, { cobra: true, whatsapp: true, debe: (m) => opciones.debe(m), enviar: (p) => opciones.enviar(p), cerrar: () => ventana.close(), alTerminar: () => { ventana.close(); opciones.alTerminar?.(); } }); }
-  pos.datos(o); document.documentElement.style.overflow = "hidden"; ventana.showModal(); history.pushState({ pedido: true }, "");
+  pos.datos(o); if (mesa) pos.mesa(mesa); document.documentElement.style.overflow = "hidden"; ventana.showModal(); history.pushState({ pedido: true }, "");
 }
 export const refrescarPedido = (o) => { if (ventana?.open && deQuien === o.negocioId) { opciones = o; pos.datos(o); } };
