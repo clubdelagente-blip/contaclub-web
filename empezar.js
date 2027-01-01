@@ -1,10 +1,11 @@
 /* ============================================================
-   ContaClub — asistente: del pago a la carta lista, en una sola pantalla.
+   ContaClub — asistente, en dos momentos con las mismas pantallas:
+   · Registro: plan y pago, y qué negocio es. De ahí se pasa al panel.
+   · Configurar: con la cuenta activa, desde el Inicio del panel se abren los
+     productos, el diseño, los cobros, las cuentas y el código QR.
 
    Cada paso se guarda en la base apenas se toca "Continuar", así que se puede
-   cerrar y volver después (en otro celular también): al entrar se abre el
-   primer paso sin terminar. Mientras revisamos el pago se sigue armando todo;
-   lo único que espera a la activación es el código QR.
+   cerrar y volver después: al entrar se abre el primer paso sin terminar.
 
    Lo que se responde a un lado se ve al otro en el celular de ejemplo
    (sección "El celular"), sin tocar la carta publicada.
@@ -52,20 +53,22 @@ let paso = "pago", archivo = null, cambiandoPlan = false, ocupado = false;
 let borrador = null;              // producto que se está escribiendo, para verlo en vivo
 let tipoVisto = null, nombreVisto = null, logoVisto = null, estiloVisto = null, colorVisto = null;
 let modoLista = false, categoriaElegida = "";
+let conGastos = new Set();
 let gastosElegidos = null, ingresosElegidos = null;
 let cobro = null;                 // lo escrito en el paso de cobros, antes de guardar
 
 const tipo = () => tipoNegocio(tipoVisto || n.carta_tipo_negocio);
 const conCarta = () => !plan || plan.nivel !== 1; // el Básico no trae carta pública
-const pasos = () => [
-  ["pago", "Pago"], ["negocio", "Negocio"], ["productos", tipo().familia === "servicio" ? "Servicios" : "Productos"],
+let registro = true;              // false: la cuenta ya está activa y se está configurando
+const pasos = () => registro ? [["pago", "Pago"], ["negocio", "Negocio"]] : [
+  ["productos", tipo().familia === "servicio" ? "Servicios" : "Productos"],
   ...(conCarta() ? [["diseno", "Diseño"], ["cobros", "Cobros"]] : []), ["cuentas", "Cuentas"], ["listo", "Listo"],
 ];
 const vistos = () => { try { return JSON.parse(localStorage.getItem("cc_pasos_" + n.id)) || []; } catch { return []; } };
 const marcarVisto = (p) => { try { localStorage.setItem("cc_pasos_" + n.id, JSON.stringify([...new Set([...vistos(), p])])); } catch {} };
 const hecho = (p) => ({
   pago: () => n.contaclub_activo || !!n.contaclub_implementacion_comprobante_url, negocio: () => !!n.carta_tipo_negocio, productos: () => productos.length > 0,
-  diseno: () => vistos().includes("diseno"), cobros: () => !!n.tienda_llave_pago || vistos().includes("cobros"), cuentas: () => catGasto.length > 0, listo: () => false,
+  diseno: () => vistos().includes("diseno"), cobros: () => !!n.tienda_llave_pago || vistos().includes("cobros"), cuentas: () => vistos().includes("cuentas"), listo: () => false,
 }[p])();
 
 /* ---------- Carga ---------- */
@@ -92,10 +95,18 @@ async function cargar() {
   plan = planes.find(p => p.id === n.contaclub_plan_id) || null;
   if (!plan && n.contaclub_plan_id) ({ data: plan } = await supabase.from("contaclub_planes").select("*").eq("id", n.contaclub_plan_id).maybeSingle());
 
+  registro = !(n.contaclub_activo && n.carta_tipo_negocio);
   const pedido = location.hash.slice(1);
+  // Ya eligió su negocio: lo demás pasa en el panel. Solo vuelve acá a pagar.
+  if (registro && n.carta_tipo_negocio && pedido !== "pago") { location.replace("dashboard.html"); return; }
+  if (!registro) {
+    // Las categorías con gastos anotados no se pueden quitar.
+    const { data } = await supabase.from("negocio_gastos").select("categoria_id").eq("negocio_id", n.id);
+    conGastos = new Set((data || []).map(g => g.categoria_id));
+  }
   const lista = pasos().map(p => p[0]);
-  const primero = lista.find(p => !hecho(p));
-  paso = lista.includes(pedido) && (n.carta_tipo_negocio || pedido === "pago") ? pedido : primero;
+  const primero = lista.find(p => !hecho(p)) || lista[0];
+  paso = lista.includes(pedido) ? pedido : primero;
   pintar();
   delete $("#asis").dataset.cargando;
   setInterval(() => { if (!document.hidden) revisarActivacion(); }, 15000);
@@ -110,7 +121,7 @@ async function revisarActivacion() {
   n.contaclub_activo = true;
   // Solo se redibuja donde se ve el estado: en los demás pasos podría haber
   // algo a medio escribir.
-  if (paso === "pago" || paso === "listo") pintar(); else pintarRiel();
+  if (paso === "pago") pintar(); else pintarRiel();
   aviso("¡Tu cuenta ya está activa!");
   celebrar();
 }
@@ -144,10 +155,9 @@ function pintar(dir = 1) {
   pintarRiel(); pintarPie(); pintarTel();
 }
 function pintarRiel() {
-  const lista = pasos(), libre = !!n.carta_tipo_negocio;
-  $("#riel").innerHTML = lista.map(([id, t]) => `<button type="button" data-ir="${id}" class="${hecho(id) ? "is-hecho" : ""}" aria-label="${t}${hecho(id) ? ", terminado" : ""}" ${id === paso ? 'aria-current="step"' : ""} ${!libre && id !== "pago" && id !== "negocio" ? "disabled" : ""}>${t}</button>`).join("");
-  const puedeEntrar = n.contaclub_activo && libre;
-  $("#salir").textContent = puedeEntrar ? "Mi panel" : "Salir";
+  const lista = pasos();
+  $("#riel").innerHTML = lista.map(([id, t]) => `<button type="button" data-ir="${id}" class="${hecho(id) ? "is-hecho" : ""}" aria-label="${t}${hecho(id) ? ", terminado" : ""}" ${id === paso ? 'aria-current="step"' : ""}>${t}</button>`).join("");
+  $("#salir").textContent = n.carta_tipo_negocio ? "Mi panel" : "Salir";
 }
 function pintarPie() {
   const p = PANTALLAS[paso];
@@ -155,7 +165,7 @@ function pintarPie() {
   seguir.hidden = seguir.textContent === ""; seguir.disabled = false;
   const primero = paso === "pago";
   atras.textContent = primero ? "Pagar después" : "Atrás";
-  atras.hidden = primero && (hecho("pago") || !plan || cambiandoPlan);
+  atras.hidden = primero ? hecho("pago") || !plan || cambiandoPlan : paso === pasos()[0][0];
   $("#pie").hidden = atras.hidden && seguir.hidden;
 }
 function ir(destino) {
@@ -191,12 +201,14 @@ async function ocupar(btn, texto, fn) {
 }
 seguir.onclick = () => ocupar(seguir, "Guardando…", async () => {
   if (await PANTALLAS[paso].guardar?.() === false) { pintarPie(); return; }
-  ir(vecino(1));
+  avanzar();
 });
-atras.onclick = () => { if (!ocupado) ir(paso === "pago" ? "negocio" : vecino(-1)); };
+// El registro termina en el panel: al elegir el negocio, o al volver a pagar.
+const avanzar = () => { if (registro && n.carta_tipo_negocio) location.href = "dashboard.html"; else ir(vecino(1)); };
+atras.onclick = () => { if (ocupado) return; if (paso === "pago") avanzar(); else ir(vecino(-1)); };
 $("#riel").onclick = (e) => { const b = e.target.closest("[data-ir]"); if (b && !ocupado && b.dataset.ir !== paso) ir(b.dataset.ir); };
 $("#salir").onclick = async () => {
-  if (n?.contaclub_activo && n.carta_tipo_negocio) { location.href = "dashboard.html"; return; }
+  if (n?.carta_tipo_negocio) { location.href = "dashboard.html"; return; }
   await supabase.auth.signOut(); location.href = "login.html";
 };
 // Mientras se escribe en el celular, el ejemplo se encoge para dejar espacio.
@@ -211,10 +223,9 @@ const resumenPlan = (p) => p.nivel === 1 ? "Cuentas, pedidos en mostrador y clie
   : p.mensualidad != null ? "Todo lo del Básico, más tu carta con código QR y pedidos desde el celular."
   : `Todo lo del Pro${p.minimo_mensual ? `, con un mínimo de ${COP(p.minimo_mensual)} al mes` : ""}. Si quieres, lo configuramos por ti${p.implementacion ? ` por ${COP(p.implementacion)}` : ""}.`;
 const montoPlan = () => Number(plan?.mensualidad || 0) + (n.contaclub_implementacion_pagada ? 0 : Number(plan?.implementacion || 0));
-const faltaPagar = () => !n.contaclub_activo && !n.contaclub_implementacion_comprobante_url;
 const estadoHtml = () => n.contaclub_activo
   ? `<div class="estado is-activa"><i></i><b>Tu cuenta está activa</b><span>Ya puedes recibir pedidos y registrar ventas.</span></div>`
-  : `<div class="estado"><i></i><b>Estamos revisando tu pago</b><span>No tienes que esperar: sigue armando tu negocio. Esta pantalla se actualiza sola cuando quede activa.</span></div>`;
+  : `<div class="estado"><i></i><b>Estamos revisando tu pago</b><span>Tu panel se abre completo apenas quede activa.</span></div>`;
 
 const PANTALLAS = {
   /* ---------- Plan y pago ---------- */
@@ -231,7 +242,7 @@ const PANTALLAS = {
         <h1>Tu plan ya está activo</h1><p class="bajada">Plan ${esc(plan.nombre)}: pagas ${precioPlan(plan)}, a mes vencido.</p>${n.contaclub_implementacion_comprobante_url && montoPlan() ? `<div class="estado"><i></i><b>Estamos revisando tu pago</b><span>Es el de la configuración que hacemos por ti. Te escribimos para empezar.</span></div>` : ""}`;
       return `
         <h1>${opcional ? "¿Lo configuramos por ti?" : "Activa tu cuenta"}</h1>
-        <p class="bajada">${opcional ? "Montamos tus productos, costos y fotos. Es opcional: también puedes hacerlo tú en los pasos que siguen." : "Paga desde tu banco y sube el comprobante. Mientras lo revisamos, armas tu negocio."}</p>
+        <p class="bajada">${opcional ? "Montamos tus productos, costos y fotos. Es opcional: también puedes hacerlo tú desde tu panel, paso a paso." : "Paga desde tu banco y sube aquí el comprobante."}</p>
         <div class="pagar">
           <div class="pagar__monto"><div><span>Plan ${esc(plan.nombre)}</span><br><strong>${COP(montoPlan())}</strong></div>${n.contaclub_activo ? "" : `<button type="button" class="enlace" id="otro-plan">Cambiar plan</button>`}</div>
           ${LOGOS}
@@ -244,7 +255,7 @@ const PANTALLAS = {
     boton() {
       if (!plan || cambiandoPlan) return "";
       if (archivo) return "Enviar comprobante";
-      return hecho("pago") ? "Armar mi negocio" : "Enviar comprobante";
+      return hecho("pago") ? (n.carta_tipo_negocio ? "Ir a mi panel" : "Continuar") : "Enviar comprobante";
     },
     listo() {
       $$("[data-plan]", cuerpo).forEach(b => b.onclick = () => ocuparPlan(b));
@@ -280,13 +291,14 @@ const PANTALLAS = {
   /* ---------- El negocio ---------- */
   negocio: {
     html: () => `
-      <h1>¿Qué negocio tienes?</h1><p class="bajada">Con esto acomodamos tu carta, tus categorías y tus cuentas.</p>
+      <h1>¿Qué negocio tienes?</h1><p class="bajada">Con esto preparamos tu panel y tus cuentas.</p>
       <fieldset class="tipos"><legend class="oculto">Tipo de negocio</legend>${Object.entries(TIPOS_NEGOCIO).map(([id, t]) => `
         <label class="tipo" style="background-image:url(fotos/${FOTOS[id]}.webp)"><input class="oculto" type="radio" name="tipo" value="${id}" ${n.carta_tipo_negocio === id ? "checked" : ""}>${esc(t.nombre)}<i>${I.chulo}</i></label>`).join("")}</fieldset>
       <div class="identidad">
         <label class="foto-logo"><input class="oculto" type="file" accept="image/*" id="logo"><b id="logo-ver" style="${n.imagen_url ? `background-image:url(${esc(n.imagen_url)})` : ""}">${n.imagen_url ? "" : I.camara}</b>${n.imagen_url ? "Cambiar" : "Tu logo"}</label>
         <label class="campo"><span>Nombre del negocio</span><input id="nombre" autocomplete="organization" maxlength="60" value="${esc(n.nombre)}"><small>El logo es opcional. Así te verán tus clientes.</small></label>
       </div>`,
+    boton: () => "Abrir mi panel",
     listo() {
       $$("[name=tipo]", cuerpo).forEach(r => r.onchange = () => { tipoVisto = r.value; falla(""); pintarTel(); });
       $("#nombre").oninput = (e) => { nombreVisto = e.target.value; pintarTel(); };
@@ -470,11 +482,11 @@ const PANTALLAS = {
   cuentas: {
     html() {
       const t = tipo(), ya = catGasto.length > 0, nombre = (c) => c.nombre.trim().toLowerCase();
-      gastosElegidos ||= new Set(ya ? [] : t.gastos.map(g => g.nombre)); ingresosElegidos ||= new Set(catIngreso.length ? [] : t.ingresos);
+      gastosElegidos ||= new Set((ya ? catGasto : t.gastos).map(g => g.nombre)); ingresosElegidos ||= new Set(catIngreso.length ? [] : t.ingresos);
       const tengo = new Set(catGasto.map(nombre)), tengoI = new Set(catIngreso.map(nombre));
       const ficha = (txt, grupo, fija, on) => `<button type="button" class="ficha" data-grupo="${grupo}" data-nombre="${esc(txt)}" aria-pressed="${fija || on}" ${fija ? "disabled" : ""}>${esc(txt)}</button>`;
-      const gasto = (directo) => [...catGasto.filter(c => esCostoDirecto(c.nombre) === directo).map(c => ficha(c.nombre, "g", true)),
-        ...[...new Set([...t.gastos.filter(g => g.directo === directo).map(g => g.nombre), ...(directo ? [] : [...gastosElegidos].filter(x => !esCostoDirecto(x) && !t.gastos.some(g => g.nombre === x)))])].filter(x => !tengo.has(x.toLowerCase())).map(x => ficha(x, "g", false, gastosElegidos.has(x)))].join("");
+      const gasto = (directo) => [...catGasto.filter(c => esCostoDirecto(c.nombre) === directo).map(c => ficha(c.nombre, "g", conGastos.has(c.id), gastosElegidos.has(c.nombre))),
+        ...[...new Set([...t.gastos.filter(g => g.directo === directo).map(g => g.nombre), ...(directo ? [] : [...gastosElegidos].filter(x => !esCostoDirecto(x) && !tengo.has(x.toLowerCase()) && !t.gastos.some(g => g.nombre === x)))])].filter(x => !tengo.has(x.toLowerCase())).map(x => ficha(x, "g", false, gastosElegidos.has(x)))].join("");
       return `
       <h1>Así quedan tus cuentas</h1><p class="bajada">Es lo que suele manejar ${/^(Ropa|Belleza)/.test(t.nombre) ? "un negocio de " + t.nombre.toLowerCase() : /^(Cafet|Helad|Tienda|Barber)/.test(t.nombre) ? "una " + t.nombre.toLowerCase() : t.nombre === "Otro negocio" ? "un negocio como el tuyo" : "un " + t.nombre.toLowerCase()}. Quita lo que no uses.</p>
       <div class="grupo"><h2>Lo que gastas por vender</h2><p>Se resta primero, para saber si cada venta te deja ganancia.</p><div class="fichas">${gasto(true)}</div></div>
@@ -500,21 +512,24 @@ const PANTALLAS = {
         if (error || !data) { console.error(error); throw new Error("No pudimos guardar tus cuentas. Intenta de nuevo."); }
         tengo.push(...data);
       };
-      if (!catGasto.length && !gastosElegidos.size) throw new Error("Deja al menos un gasto.");
+      if (!gastosElegidos.size) throw new Error("Deja al menos un gasto.");
       await meter("negocio_categorias_gasto", gastosElegidos, catGasto);
       await meter("negocio_categorias_ingreso", ingresosElegidos, catIngreso);
+      const fuera = catGasto.filter(c => !gastosElegidos.has(c.nombre) && !conGastos.has(c.id)).map(c => c.id);
+      if (fuera.length) {
+        const { error } = await supabase.from("negocio_categorias_gasto").delete().in("id", fuera);
+        if (error) { console.error(error); throw new Error("No pudimos quitar esas categorías. Intenta de nuevo."); }
+        catGasto = catGasto.filter(c => !fuera.includes(c.id));
+      }
+      marcarVisto("cuentas");
     },
   },
 
   /* ---------- Listo ---------- */
   listo: {
     html() {
-      const activa = n.contaclub_activo, carta = conCarta(), v = tipo().voz;
-      const faltan = [!productos.length && ["productos", `Agregar ${v.cosas}`], faltaPagar() && ["pago", "Hacer el pago"]].filter(Boolean);
-      const falta = faltan.length ? `<ul class="sigue" style="margin-bottom:24px">${faltan.map(([id, t]) => `<li><i>${I.mas}</i><div><b>${t}</b><button type="button" class="enlace" data-ir-a="${id}" style="padding:4px 0">Hacerlo ahora</button></div></li>`).join("")}</ul>` : "";
-      if (!activa) return `
-        <h1>${faltan.length ? "Ya casi" : "Por tu lado, todo listo"}</h1><p class="bajada">${carta ? `Tu ${v.carta.toLowerCase() === "servicios" ? "carta de servicios" : v.carta.toLowerCase()} está armad${v.carta === "Catálogo" ? "o" : "a"}. El código QR aparece aquí apenas activemos tu cuenta.` : "Tu panel se abre apenas activemos tu cuenta."}</p>
-        ${faltaPagar() ? "" : estadoHtml()}${falta}`;
+      const carta = conCarta(), v = tipo().voz;
+      const falta = productos.length ? "" : `<ul class="sigue" style="margin-bottom:24px"><li><i>${I.mas}</i><div><b>Agregar ${v.cosas}</b><button type="button" class="enlace" data-ir-a="productos" style="padding:4px 0">Hacerlo ahora</button></div></li></ul>`;
       return `
         <h1>${carta ? "Tu código está listo" : "Tu negocio está listo"}</h1><p class="bajada">${carta ? "Imprímelo y ponlo donde lo vean. Quien lo escanea ve tus precios y pide." : "Ya puedes registrar ventas, gastos y clientes."}</p>${falta}
         ${carta ? `<div class="listo__qr"><img src="${qr(enlaceCarta())}" alt="Código QR de tu carta" width="172" height="172"><div>
@@ -523,7 +538,7 @@ const PANTALLAS = {
           <a class="btn btn--linea" href="${esc(enlaceCarta())}" target="_blank" rel="noopener">${I.ver}Verla como cliente</a></div></div>` : ""}
         <ul class="sigue"><li><i>${I.venta}</i><div><b>Registra tu primera venta</b><span>En Pedidos, con «Nuevo pedido».</span></div></li><li><i>${I.recibo}</i><div><b>Anota lo que gastas</b><span>${esc(v.directo)} y gastos fijos: con eso sabes cuánto te queda.</span></div></li></ul>`;
     },
-    boton: () => n.contaclub_activo ? "Ir a mi panel" : "",
+    boton: () => "Ir a mi panel",
     listo() {
       $$("[data-ir-a]", cuerpo).forEach(b => b.onclick = () => ir(b.dataset.irA));
       const im = $("#imprimir"); if (im) im.onclick = () => ocupar(im, "Preparando…", imprimir);
@@ -533,7 +548,7 @@ const PANTALLAS = {
           Object.assign(document.createElement("a"), { href: url, download: "qr-carta.png" }).click();
         } catch { window.open(qr(enlaceCarta(), 1000), "_blank", "noopener"); }
       });
-      if (n.contaclub_activo && !vistos().includes("fiesta")) { marcarVisto("fiesta"); setTimeout(celebrar, 700); }
+      if (!vistos().includes("fiesta")) { marcarVisto("fiesta"); setTimeout(celebrar, 700); }
     },
     async guardar() { location.href = "dashboard.html"; return false; },
   },

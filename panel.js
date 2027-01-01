@@ -1,8 +1,9 @@
 /* ============================================================
    ContaClub — lo propio del panel: la pestaña Inicio, la navegación en el
    celular y las palabras de cada tipo de negocio. Los datos los carga
-   dashboard.js y los pasa con el evento "conta:datos"; acá no se consulta
-   ni se guarda nada.
+   dashboard.js y los pasa con dos eventos: "conta:espera" si falta aprobar el
+   pago y "conta:datos" con la cuenta activa. Acá no se consulta ni se guarda
+   nada. La configuración guiada vive en empezar.html.
    ============================================================ */
 import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
 
@@ -34,6 +35,34 @@ function ir(sub, seccion, boton) {
   if (boton) $(boton)?.click();
 }
 
+const CHULO = ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
+/** Lo que se configura con la cuenta activa: [paso de empezar.html, título, detalle]. */
+const guiaDe = (v, tipo, publica) => [
+  ["productos", `Agrega tus ${v.cosas}`, "Con nombre y precio basta"],
+  publica && ["diseno", v.carta === "Catálogo" ? "Diseña tu catálogo" : "Diseña tu carta", "Estilo y color de tu marca"],
+  publica && ["cobros", tipo.mesas ? "Cobros y mesas" : "Cómo te pagan", "Tu llave de Nequi, Bancolombia o Bre‑B"],
+  ["cuentas", "Ajusta tus cuentas", "Los gastos que maneja tu negocio"],
+  publica && ["listo", "Imprime tu código QR", "Para que tus clientes pidan"],
+].filter(Boolean);
+
+/* ---------- En espera: negocio elegido, pago sin aprobar ---------- */
+document.addEventListener("conta:espera", ({ detail: { negocio, publica, revisar } }) => {
+  const tipo = tipoNegocio(negocio.carta_tipo_negocio), v = tipo.voz, pagado = !!negocio.contaclub_implementacion_comprobante_url;
+  palabras(tipo);
+  const logo = $("#contaclub-logo"); if (!$("img", logo)) logo.textContent = (negocio.nombre.trim()[0] || "").toUpperCase();
+  $$("[data-contasub]", nav).forEach(b => { if (b.dataset.contasub !== "inicio") { b.disabled = true; b.title = "Se abre al activar tu cuenta"; } });
+  const linea = [["Negocio creado", "is-hecho"], pagado ? ["Comprobante recibido", "is-hecho"] : ["Pago", "is-ahora"], ["Revisión", pagado ? "is-ahora" : ""], ["Cuenta activa", ""]];
+  $("#panel-titulo").textContent = `Hola, ${negocio.nombre}`; $("#panel-sub").textContent = "";
+  $("#contasub-inicio").innerHTML = `<div class="ini">
+    <section class="ini-pago"><div><h2>${pagado ? "Estamos revisando tu pago" : "Falta tu pago para empezar"}</h2><p>${pagado ? "Apenas lo aprobemos, este panel se abre solo. Puedes cerrar y volver después." : "Paga desde tu banco y sube el comprobante. Con eso activamos tu cuenta."}</p>
+      <a class="btn ${pagado ? "" : "btn--primario"}" href="empezar.html#pago">${pagado ? "Ver mi pago" : "Pagar ahora"}</a></div>
+      <ol>${linea.map(([t, c]) => `<li class="${c}"><i>${c === "is-hecho" ? CHULO : ""}</i>${t}</li>`).join("")}</ol></section>
+    <section class="ini-caja ini-pasos"><header><div><h2>Lo que sigue al activarse</h2><p>Te guiamos en cada paso. Ve alistando fotos y precios.</p></div></header>
+      <ol>${guiaDe(v, tipo, publica).map(([, t, s], i) => `<li><div><i>${i + 1}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span></div></li>`).join("")}</ol></section></div>`;
+  const ver = async () => { if (!document.hidden && await revisar()) { try { sessionStorage.setItem("cc_activada", "1"); } catch {} location.reload(); } };
+  setInterval(ver, 15000); document.addEventListener("visibilitychange", ver);
+});
+
 /* ---------- Inicio ---------- */
 let ultimaVenta = null;
 document.addEventListener("conta:datos", ({ detail: d }) => {
@@ -47,14 +76,12 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
   const deHoy = semana[6].v, ayer = semana[5].v;
   const mes = iso(hoy).slice(0, 7), ent = suma(d.ingresos.filter(i => String(i.fecha).startsWith(mes))), sal = suma(d.gastos.filter(g => String(g.fecha).startsWith(mes)));
   const pend = d.pedidos.filter(p => p.created_at && iso(new Date(p.created_at)) === iso(hoy) && p.estado !== "cancelado" && !(p.estado === "entregado" && p.pagado));
-  const pasos = [
-    [d.productos.length > 0, `Agrega tus ${v.cosas}`, "Con nombre y precio basta", ["carta", "catalogo", "#conta-carta-producto-add"]],
-    publica && [d.productos.some(p => p.imagen_url), "Ponle foto a lo que más vendes", "Es lo primero que miran", ["carta", "catalogo"]],
-    publica && [!!d.negocio.tienda_llave_pago, "Pon la llave donde te pagan", "Nequi, Bancolombia o Bre-B", ["carta", "cobros"]],
-    publica && tipo.mesas && [d.mesas.length > 0, "Crea tus mesas", "Cada una con su código QR", ["carta", "mesas"]],
-    [d.ingresos.length > 0, "Registra tu primera venta", "Queda sola en tus cuentas", ["pedido", null, "#conta-nuevo-pedido-btn"]],
-    [d.gastos.length > 0, "Anota tu primer gasto", "Así sabes cuánto te queda", ["balance", null, "#conta-gasto-add"]],
-  ].filter(Boolean);
+  const visto = (p) => { try { return (JSON.parse(localStorage.getItem("cc_pasos_" + d.negocioId)) || []).includes(p); } catch { return false; } };
+  const guia = guiaDe(v, tipo, publica), listos = { productos: d.productos.length > 0, diseno: visto("diseno"), cobros: !!d.negocio.tienda_llave_pago || visto("cobros"), cuentas: visto("cuentas"), listo: visto("fiesta") };
+  const pasos = [...guia.map(([id, t, s]) => [listos[id], t, s, `empezar.html#${id}`]),
+    [d.ingresos.length > 0, "Registra tu primera venta", "Queda sola en tus cuentas", ["pedido", null, "#conta-nuevo-pedido-btn"]]];
+  // A quien ya viene vendiendo no se le muestra la guía.
+  const guiar = d.ingresos.length < 5 && pasos.some(p => !p[0]), sigue = pasos.find(p => !p[0]);
   const hechos = pasos.filter(p => p[0]).length, acciones = [
     [`Nuevo pedido`, '<path d="M12 5v14M5 12h14"/>', ["pedido", null, "#conta-nuevo-pedido-btn"]],
     ["Anotar gasto", '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9h6"/>', ["balance", null, "#conta-gasto-add"]],
@@ -62,11 +89,14 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
   ];
   const caja = $("#contasub-inicio");
   caja.innerHTML = `<div class="ini">
+    ${guiar ? `<section class="ini-caja ini-pasos"><header><div><h2>${hechos ? "Te falta poco" : "Configura tu negocio"}</h2><p>${hechos ? `Sigue: ${esc(sigue[1].toLowerCase())}.` : "Te llevamos paso a paso. Lo que hagas queda guardado."}</p></div><div class="anillo" style="--p:${hechos / pasos.length * 100}"><b>${hechos}/${pasos.length}</b></div></header>
+      <ol>${pasos.map(([ok, t, s, va], i) => {
+        const dentro = `<i>${ok ? CHULO : i + 1}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span>`;
+        return `<li class="${ok ? "is-hecho" : pasos[i] === sigue ? "es-sigue" : ""}">${typeof va === "string" ? `<a href="${va}">${dentro}</a>` : `<button type="button" data-paso="${i}">${dentro}</button>`}</li>`;
+      }).join("")}</ol></section>` : ""}
     <section class="ini-hoy"><div><h2>Vendiste hoy</h2><strong id="ini-total">${COP(deHoy)}</strong><p>${deHoy ? (ayer ? `Ayer cerraste en ${COP(ayer)}` : "Ayer no registraste ventas") : "Las ventas de tu carta aparecen aquí solas"}</p></div>
       <ol class="ini-semana" aria-label="Ventas de los últimos siete días">${semana.map((x, i) => `<li class="${i === 6 ? "es-hoy" : ""}" title="${x.f.toLocaleDateString("es-CO", { weekday: "long", day: "numeric" })}: ${COP(x.v)}"><i style="--h:${(x.v / tope).toFixed(3)};--i:${i}"></i><span aria-hidden="true">${i === 6 ? "Hoy" : x.f.toLocaleDateString("es-CO", { weekday: "short" }).slice(0, 3)}</span><span class="solo-lector">${COP(x.v)}</span></li>`).join("")}</ol></section>
     <div class="ini-acc">${acciones.map(([t, i], k) => `<button type="button" data-acc="${k}">${ico(i)}${esc(t)}</button>`).join("")}${publica ? `<a href="Carta.html?aliado=${esc(d.negocioId)}" target="_blank" rel="noopener">${ico('<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>')}Ver mi ${v.carta === "Catálogo" ? "catálogo" : "carta"}</a>` : ""}</div>
-    ${hechos < pasos.length ? `<section class="ini-caja ini-pasos"><header><h2>Te falta poco</h2><div class="anillo" style="--p:${hechos / pasos.length * 100}"><b>${hechos}/${pasos.length}</b></div></header>
-      <ul>${pasos.map(([ok, t, s], i) => ok ? `<li class="is-hecho">${ico('<path d="M5 12.5l4.500 4.500L19 7.500"/>')}<span>${esc(t)}</span></li>` : `<li><button type="button" data-paso="${i}"><i></i><span><b>${esc(t)}</b><small>${esc(s)}</small></span>${ico('<path d="M9 6l6 6-6 6"/>')}</button></li>`).join("")}</ul></section>` : ""}
     <section class="ini-caja"><header><h2>Por atender</h2><button type="button" class="ini-link" data-ver="pedido">Ver pedidos</button></header>
       ${pend.length ? `<ul class="ini-ped">${pend.slice(0, 4).map(p => `<li><span><b>${esc(p.mesa_nombre || p.cliente_nombre || "Pedido")}</b><small>${esc((Array.isArray(p.items) ? p.items : []).map(i => `${i.cantidad} ${i.nombre}`).join(", "))}</small></span><span class="ini-monto">${COP(p.monto_total)}<small>${p.pagado ? "Pagado" : "Por cobrar"}</small></span></li>`).join("")}</ul>${pend.length > 4 ? `<p class="ini-nada">Y ${pend.length - 4} más.</p>` : ""}` : `<p class="ini-nada">No tienes pedidos pendientes. Cuando llegue uno, suena un aviso.</p>`}</section>
     <section class="ini-caja"><header><h2>${mayus(hoy.toLocaleDateString("es-CO", { month: "long" }))}</h2><button type="button" class="ini-link" data-ver="balance">Ver cuentas</button></header>
@@ -78,6 +108,7 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
   if (ultimaVenta !== null && ultimaVenta === deHoy) caja.classList.add("sin-entrada");
   else { caja.classList.remove("sin-entrada"); contar($("#ini-total"), ultimaVenta || 0, deHoy); }
   ultimaVenta = deHoy;
+  try { if (sessionStorage.getItem("cc_activada")) { sessionStorage.removeItem("cc_activada"); $("#panel-sub").textContent = "Tu cuenta ya está activa. Empecemos."; } } catch {}
 });
 function contar(el, de, a) {
   if (de === a || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
