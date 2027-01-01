@@ -331,13 +331,10 @@ async function marcarPagado(id) {
 }
 
 /* ---------- Llave de pago (config global, una sola fila) ---------- */
-let _hayWompi = false;
 async function cargarConfigPago() {
   const { data } = await supabase.from("contaclub_config").select("*").eq("id", true).maybeSingle();
   if (!data) return;
   const llaveEl = $("#pago-llave"); if (llaveEl) llaveEl.value = data.llave_pago || "";
-  _hayWompi = "wompi_activo" in data;
-  const wompiEl = $("#pago-wompi"); if (wompiEl) { wompiEl.checked = !!data.wompi_activo; wompiEl.disabled = !_hayWompi; }
   const qrEl = $("#pago-qr-url"); if (qrEl) qrEl.value = data.llave_qr_url || "";
   pintarPreviewQr();
 }
@@ -353,7 +350,6 @@ async function guardarConfigPago() {
   const { error } = await supabase.from("contaclub_config").update({
     llave_pago: $("#pago-llave")?.value.trim() || null,
     llave_qr_url: $("#pago-qr-url")?.value.trim() || null,
-    ...(_hayWompi ? { wompi_activo: $("#pago-wompi").checked } : {}),
   }).eq("id", true);
   btn.disabled = false; btn.textContent = "Guardar";
   if (error) alert("No se pudo guardar: " + error.message);

@@ -8,27 +8,20 @@
 --     negocios que ya existen quedan SIN fecha, y sin fecha nunca se
 --     suspenden: el Admin decide cuándo empieza a contar cada uno.
 --  2. Un negocio ya no puede activarse a sí mismo desde el navegador.
---  3. Historial de pagos (contaclub_pagos), en línea y manuales.
+--  3. Historial de pagos (contaclub_pagos).
 --  4. Suspensión automática diaria, 5 días después del vencimiento.
 -- ============================================================
 begin;
 
 alter table public.aliados add column if not exists contaclub_pagado_hasta date;
-alter table public.contaclub_config add column if not exists wompi_activo boolean not null default false;
 
 create table if not exists public.contaclub_pagos (
   id uuid primary key default gen_random_uuid(),
-  referencia text not null unique,
   negocio_id uuid not null references public.aliados(id) on delete cascade,
   plan_id uuid references public.contaclub_planes(id) on delete set null,
   monto integer not null check (monto >= 0),
-  meses integer not null default 1 check (meses in (0, 1)),
   incluye_implementacion boolean not null default false,
-  origen text not null default 'wompi' check (origen in ('wompi', 'manual')),
-  estado text not null default 'pendiente' check (estado in ('pendiente', 'aprobado', 'rechazado', 'anulado')),
-  wompi_id text,
-  created_at timestamptz not null default now(),
-  pagado_en timestamptz
+  created_at timestamptz not null default now()
 );
 create index if not exists contaclub_pagos_negocio_idx on public.contaclub_pagos (negocio_id, created_at desc);
 
@@ -42,7 +35,7 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.perfiles where id = auth.uid() and rol = 'admin')
 $$;
 
--- El historial se lee; solo lo escriben las funciones de abajo y el servidor.
+-- El historial se lee; solo lo escribe contaclub_pago_manual.
 alter table public.contaclub_pagos enable row level security;
 revoke all on public.contaclub_pagos from anon, authenticated;
 grant select on public.contaclub_pagos to authenticated;
@@ -111,66 +104,27 @@ drop trigger if exists contaclub_proteger_rol on public.perfiles;
 create trigger contaclub_proteger_rol before insert or update on public.perfiles
   for each row execute function public.contaclub_proteger_rol();
 
--- ---------- Aplicar un pago ----------
--- Suma el mes desde el vencimiento (o desde hoy si ya venció) y activa.
-create or replace function public.contaclub_extender(p_negocio uuid, p_plan uuid, p_meses integer, p_impl boolean)
-returns date language plpgsql security definer set search_path = '' as $$
-declare v_hasta date;
-begin
-  update public.aliados set
-    contaclub_plan_id = coalesce(p_plan, contaclub_plan_id),
-    contaclub_activo = true,
-    contaclub_pagado_hasta = case when p_meses > 0
-      then (greatest(coalesce(contaclub_pagado_hasta, public.contaclub_hoy()), public.contaclub_hoy()) + make_interval(months => p_meses))::date
-      else contaclub_pagado_hasta end,
-    contaclub_implementacion_pagada_en = case when p_impl and contaclub_implementacion_pagada is not true
-      then now() else contaclub_implementacion_pagada_en end,
-    contaclub_implementacion_pagada = coalesce(contaclub_implementacion_pagada, false) or p_impl
-  where id = p_negocio
-  returning contaclub_pagado_hasta into v_hasta;
-  if not found then raise exception 'Ese negocio no existe'; end if;
-  return v_hasta;
-end $$;
-
--- La llama solo el webhook de Wompi. Repetir el mismo aviso no suma otro mes.
-create or replace function public.contaclub_aplicar_pago(p_referencia text, p_wompi_id text, p_estado text, p_centavos bigint, p_moneda text)
-returns text language plpgsql security definer set search_path = '' as $$
-declare v public.contaclub_pagos;
-begin
-  select * into v from public.contaclub_pagos where referencia = p_referencia and origen = 'wompi' for update;
-  if not found then return 'desconocido'; end if;
-
-  if p_estado = 'APPROVED' then
-    if v.estado in ('aprobado', 'anulado') then return 'repetido'; end if;
-    if p_moneda is distinct from 'COP' or p_centavos is distinct from v.monto::bigint * 100 then return 'monto_no_coincide'; end if;
-    update public.contaclub_pagos set estado = 'aprobado', wompi_id = p_wompi_id, pagado_en = now() where id = v.id;
-    perform public.contaclub_extender(v.negocio_id, v.plan_id, v.meses, v.incluye_implementacion);
-    return 'aprobado';
-  elsif p_estado = 'VOIDED' then
-    -- Queda marcado en el historial; quitar el mes lo decide el Admin.
-    update public.contaclub_pagos set estado = 'anulado' where id = v.id;
-    return 'anulado';
-  elsif p_estado in ('DECLINED', 'ERROR') and v.estado = 'pendiente' then
-    update public.contaclub_pagos set estado = 'rechazado', wompi_id = p_wompi_id where id = v.id;
-    return 'rechazado';
-  end if;
-  return 'ignorado';
-end $$;
-
--- Botón "+1 mes" del Admin, para quien paga por transferencia.
+-- ---------- Botón "+1 mes" del Admin ----------
+-- Registra el pago, activa la cuenta y suma un mes desde el vencimiento (o
+-- desde hoy si ya venció). La implementación se cobra solo la primera vez.
 create or replace function public.contaclub_pago_manual(p_negocio uuid)
 returns date language plpgsql security definer set search_path = '' as $$
-declare v_plan public.contaclub_planes; v_neg public.aliados; v_impl boolean;
+declare v_plan public.contaclub_planes; v_neg public.aliados; v_impl boolean; v_hasta date;
 begin
   if not public.contaclub_es_admin() then raise exception 'No autorizado'; end if;
   select * into v_neg from public.aliados where id = p_negocio for update;
   select * into v_plan from public.contaclub_planes where id = v_neg.contaclub_plan_id;
   if v_plan.mensualidad is null then raise exception 'Asígnale primero un plan con mensualidad fija'; end if;
   v_impl := v_neg.contaclub_pagado_hasta is null and v_neg.contaclub_implementacion_pagada is not true and coalesce(v_plan.implementacion, 0) > 0;
-  insert into public.contaclub_pagos (referencia, negocio_id, plan_id, monto, incluye_implementacion, origen, estado, pagado_en)
-  values ('manual-' || gen_random_uuid(), p_negocio, v_plan.id,
-    v_plan.mensualidad + case when v_impl then v_plan.implementacion else 0 end, v_impl, 'manual', 'aprobado', now());
-  return public.contaclub_extender(p_negocio, v_plan.id, 1, v_impl);
+  insert into public.contaclub_pagos (negocio_id, plan_id, monto, incluye_implementacion)
+  values (p_negocio, v_plan.id, v_plan.mensualidad + case when v_impl then v_plan.implementacion else 0 end, v_impl);
+  update public.aliados set
+    contaclub_activo = true,
+    contaclub_pagado_hasta = (greatest(coalesce(contaclub_pagado_hasta, public.contaclub_hoy()), public.contaclub_hoy()) + interval '1 month')::date,
+    contaclub_implementacion_pagada_en = case when v_impl then now() else contaclub_implementacion_pagada_en end,
+    contaclub_implementacion_pagada = coalesce(contaclub_implementacion_pagada, false) or v_impl
+  where id = p_negocio returning contaclub_pagado_hasta into v_hasta;
+  return v_hasta;
 end $$;
 
 -- ---------- Suspensión diaria ----------
@@ -204,11 +158,8 @@ create trigger contaclub_omitir_cobro_fijo before insert on public.contaclub_cob
   for each row execute function public.contaclub_omitir_cobro_fijo();
 
 -- ---------- Permisos ----------
-revoke execute on function public.contaclub_extender(uuid, uuid, integer, boolean) from public, anon, authenticated;
-revoke execute on function public.contaclub_aplicar_pago(text, text, text, bigint, text) from public, anon, authenticated;
 revoke execute on function public.contaclub_suspender_vencidos() from public, anon, authenticated;
 revoke execute on function public.contaclub_pago_manual(uuid) from public, anon;
-grant execute on function public.contaclub_aplicar_pago(text, text, text, bigint, text) to service_role;
 grant execute on function public.contaclub_pago_manual(uuid) to authenticated;
 grant execute on function public.contaclub_es_admin() to authenticated;
 

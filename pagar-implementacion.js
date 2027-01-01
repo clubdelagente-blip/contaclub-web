@@ -17,7 +17,7 @@
    y activa la cuenta (o marca "implementación pagada", para Premium)
    manualmente desde su panel.
    ============================================================ */
-import { supabase, SUPABASE_URL } from 'https://elclubdelagente.com/supabase.js';
+import { supabase } from 'https://elclubdelagente.com/supabase.js';
 import { comprimirImagen } from 'https://elclubdelagente.com/imagen.js';
 
 const $ = (s) => document.querySelector(s);
@@ -44,10 +44,6 @@ async function cargar() {
   const { data: negocio } = await supabase.from("aliados").select("id, contaclub_plan_id, contaclub_activo, contaclub_implementacion_pagada, contaclub_implementacion_comprobante_url").eq("user_id", session.user.id).maybeSingle();
   if (!negocio) { location.href = "login.html"; return; }
   _negocio = negocio;
-
-  // Volviendo de Wompi: se espera a que llegue la confirmación.
-  const ref = new URL(location.href).searchParams.get("ref");
-  if (ref) { esperarPago(ref); return; }
 
   const [{ data: plan }, { data: config }, pagadoHasta] = await Promise.all([
     negocio.contaclub_plan_id
@@ -95,7 +91,6 @@ async function cargar() {
 
   if (config?.llave_qr_url) { $("#pi-qr").src = config.llave_qr_url; $("#pi-qr-wrap").hidden = false; }
   if (config?.llave_pago) { $("#pi-llave").textContent = config.llave_pago; $("#pi-llave-wrap").hidden = false; }
-  $("#pi-wompi-wrap").hidden = !config?.wompi_activo;
 
   if (negocio.contaclub_implementacion_comprobante_url && !pagadoHasta) {
     $("#pi-btn").textContent = "Ya enviamos tu comprobante -- reenviar";
@@ -130,65 +125,6 @@ async function mostrarPlanes() {
   }));
 }
 $("#pi-cambiar")?.addEventListener("click", mostrarPlanes);
-
-/* ---------- Pago en línea ---------- */
-$("#pi-wompi")?.addEventListener("click", async () => {
-  const btn = $("#pi-wompi");
-  const err = $("#pi-error");
-  err.hidden = true;
-  btn.disabled = true;
-  btn.textContent = "Abriendo el pago…";
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    const resp = await fetch(`${SUPABASE_URL}/functions/v1/contaclub-crear-pago`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
-      body: "{}",
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || !data.url) throw new Error(data.error || "No pudimos abrir el pago. Intenta de nuevo.");
-    location.href = data.url;
-  } catch (e) {
-    err.textContent = e instanceof TypeError ? "No pudimos abrir el pago. Revisa tu conexión." : e.message;
-    err.hidden = false;
-    btn.disabled = false;
-    btn.textContent = "Pagar en línea";
-  }
-});
-
-async function esperarPago(ref) {
-  $("#pi-wrap").hidden = true;
-  $("#pi-exito").hidden = false;
-  const titulo = $("#pi-exito h1"), texto = $("#pi-exito-texto"), boton = $("#pi-exito-btn"), check = $("#pi-exito .cc-exito__check");
-  titulo.textContent = "Confirmando tu pago…";
-  texto.textContent = "Esto suele tardar unos segundos. No cierres esta página.";
-  boton.hidden = true;
-  check.hidden = true;
-  for (let i = 0; i < 20; i++) {
-    const { data: pago } = await supabase.from("contaclub_pagos").select("estado").eq("referencia", ref).maybeSingle();
-    if (pago?.estado === "aprobado") {
-      titulo.textContent = "¡Pago aprobado!";
-      texto.textContent = "Tu cuenta está activa.";
-      check.hidden = false;
-      boton.hidden = false;
-      return;
-    }
-    if (pago?.estado === "rechazado" || pago?.estado === "anulado") {
-      titulo.textContent = "El pago no pasó";
-      texto.textContent = "No se aprobó el pago. Puedes intentarlo otra vez o usar otro medio.";
-      boton.href = "pagar-implementacion.html";
-      boton.textContent = "Intentar de nuevo";
-      boton.hidden = false;
-      return;
-    }
-    await new Promise(r => setTimeout(r, 3000));
-  }
-  titulo.textContent = "Tu pago sigue en proceso";
-  texto.textContent = "Algunos medios, como PSE, tardan más. Tu cuenta se activa sola cuando se confirme: no pagues de nuevo.";
-  boton.href = location.href;
-  boton.textContent = "Revisar otra vez";
-  boton.hidden = false;
-}
 
 $("#pi-comprobante")?.addEventListener("change", () => {
   _file = $("#pi-comprobante").files?.[0] || null;

@@ -32,17 +32,10 @@ exception when others then if sqlerrm <> 'No autorizado' then raise; end if; rai
 do $$ begin perform public.contaclub_pago_manual('00000000-0000-0000-0000-000000000002'); raise exception 'FALLA: +1 mes sin ser admin';
 exception when others then if sqlerrm <> 'No autorizado' then raise; end if; raise notice 'ok: +1 mes solo admin'; end $$;
 
-select pg_temp.como(null, 'service_role');
-insert into public.contaclub_pagos (referencia, negocio_id, plan_id, monto) values
- ('r1', '00000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001', 49900),
- ('r2', '00000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001', 49900);
-select pg_temp.ok(public.contaclub_aplicar_pago('r1', 'w', 'APPROVED', 100, 'COP') = 'monto_no_coincide' and not (pg_temp.neg(2)).contaclub_activo, 'un monto distinto no activa');
-select pg_temp.ok(public.contaclub_aplicar_pago('otra', 'w', 'APPROVED', 100, 'COP') = 'desconocido', 'referencia ajena se ignora');
-select pg_temp.ok(public.contaclub_aplicar_pago('r1', 'w', 'DECLINED', 4990000, 'COP') = 'rechazado', 'rechazo');
-select pg_temp.ok(public.contaclub_aplicar_pago('r1', 'w', 'APPROVED', 4990000, 'COP') = 'aprobado', 'reintento aprobado');
+select pg_temp.como('c0000000-0000-0000-0000-000000000001', 'authenticated');
+select public.contaclub_pago_manual((pg_temp.neg(2)).id);
 select pg_temp.ok((pg_temp.neg(2)).contaclub_activo and (pg_temp.neg(2)).contaclub_pagado_hasta = (public.contaclub_hoy() + interval '1 month')::date, 'activa y suma un mes');
-select pg_temp.ok(public.contaclub_aplicar_pago('r1', 'w', 'APPROVED', 4990000, 'COP') = 'repetido' and (pg_temp.neg(2)).contaclub_pagado_hasta = (public.contaclub_hoy() + interval '1 month')::date, 'aviso repetido no suma otro');
-select public.contaclub_aplicar_pago('r2', 'w2', 'APPROVED', 4990000, 'COP');
+select public.contaclub_pago_manual((pg_temp.neg(2)).id);
 select pg_temp.ok((pg_temp.neg(2)).contaclub_pagado_hasta = ((public.contaclub_hoy() + interval '1 month')::date + interval '1 month')::date, 'pagar antes no pierde días');
 
 select pg_temp.como(null, '');
@@ -63,4 +56,4 @@ select public.contaclub_pago_manual((pg_temp.neg(1)).id); select public.contaclu
 select pg_temp.ok((select array_agg(monto order by monto) from public.contaclub_pagos where negocio_id = (pg_temp.neg(1)).id) = array[50000,150000] and (pg_temp.neg(1)).contaclub_implementacion_pagada, 'la implementación se cobra una sola vez');
 insert into public.contaclub_cobros_mensuales (negocio_id) values ((pg_temp.neg(2)).id), ((pg_temp.neg(3)).id);
 select pg_temp.ok((select count(*) from public.contaclub_cobros_mensuales) = 1, 'sin doble cobro del plan fijo; el de % sigue');
-select pg_temp.ok(not has_function_privilege('authenticated', 'public.contaclub_aplicar_pago(text,text,text,bigint,text)', 'execute') and not has_function_privilege('anon', 'public.contaclub_extender(uuid,uuid,integer,boolean)', 'execute') and not has_table_privilege('authenticated', 'public.contaclub_pagos', 'insert'), 'el navegador no puede aplicar pagos');
+select pg_temp.ok(not has_table_privilege('authenticated', 'public.contaclub_pagos', 'insert'), 'el navegador no puede escribir pagos');
