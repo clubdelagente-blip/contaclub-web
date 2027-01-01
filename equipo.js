@@ -6,7 +6,7 @@
    carta y los pedidos del día. Los precios los pone la base.
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
-import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
+import { crearPedido } from './tomar-pedido.js?v=1';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -18,7 +18,7 @@ const leer = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch 
 const codigo = new URLSearchParams(location.search).get("c") || leer("cc_equipo_codigo") || "";
 let yo = leer("cc_equipo_" + codigo);   // { token, nombre, rol }
 let negocio = null, carta = null, pedidos = null, caja = null, vista = "pedidos", reloj = null;
-let mesa = "", cat = "", buscar = "", cuenta = [], nota = "", cliente = "", nuevos = new Set();
+let toma = null, nuevos = new Set();   // toma: la pantalla de tomar pedidos
 
 async function rpc(nombre, datos = {}) {
   const { data, error } = await supabase.rpc(nombre, datos);
@@ -56,14 +56,14 @@ function pin(p) {
   const teclas = (e) => { if (/^\d$/.test(e.key)) tocar(e.key); else if (e.key === "Backspace") tocar("borrar"); }, dejar = () => document.removeEventListener("keydown", teclas);
   document.addEventListener("keydown", teclas); $$("[data-n]", raiz).forEach(b => b.onclick = () => tocar(b.dataset.n));
 }
-function salir(mensaje) { clearInterval(reloj); poner("cc_equipo_" + codigo, null); yo = null; pedidos = carta = caja = null; cuenta = []; if (ven.open) ven.close(); entrada(typeof mensaje === "string" ? mensaje : ""); }
+function salir(mensaje) { clearInterval(reloj); poner("cc_equipo_" + codigo, null); yo = null; pedidos = carta = caja = toma = null; if (ven.open) ven.close(); entrada(typeof mensaje === "string" ? mensaje : ""); }
 
 /* ---------- Trabajo ---------- */
 async function trabajar() {
-  raiz.innerHTML = `<div class="app"><header class="arriba"><span><b>${esc(negocio?.nombre || "")}</b><small>${esc(yo.nombre)}</small></span><button type="button" class="link" id="salir">Salir</button></header><div id="v"><p class="nada">Cargando…</p></div></div>
-    <div class="pie" id="pie" hidden><button type="button" class="btn btn--n" id="ver-cuenta"></button></div><nav class="tabs" aria-label="Secciones">${[["pedidos", "Pedidos"], ["nuevo", "Nuevo"], ...(yo.rol === "caja" ? [["caja", "Caja"]] : [])].map(([id, t]) => `<button type="button" data-v="${id}">${t}</button>`).join("")}</nav>`;
+  raiz.innerHTML = `<div class="app"><header class="arriba"><span><b>${esc(negocio?.nombre || "")}</b><small>${esc(yo.nombre)}</small></span><button type="button" class="link" id="salir">Salir</button></header><div id="v"><p class="nada">Cargando…</p></div></div><div id="toma" hidden></div><nav class="tabs" aria-label="Secciones">${[["pedidos", "Pedidos"], ["nuevo", "Nuevo"], ...(yo.rol === "caja" ? [["caja", "Caja"]] : [])].map(([id, t]) => `<button type="button" data-v="${id}">${t}</button>`).join("")}</nav>`;
   $("#salir").onclick = async () => { const t = yo.token; salir(); await supabase.rpc("contaclub_equipo_salir", { p_token: t }); };
-  $$("[data-v]").forEach(b => b.onclick = () => ver(b.dataset.v)); $("#ver-cuenta").onclick = verCuenta;
+  $$("[data-v]").forEach(b => b.onclick = () => ver(b.dataset.v));
+  toma = crearPedido($("#toma"), { cobra: yo.rol === "caja", cobraMesa: true, debe: (m) => (pedidos || []).filter(p => p.mesa === m.nombre && !p.pagado).reduce((s, p) => s + Number(p.total || 0), 0), enviar, alTerminar: () => ver("pedidos") });
   ver("pedidos"); clearInterval(reloj);
   reloj = setInterval(() => { if (!document.hidden) traer(); }, 10000);
 }
@@ -73,27 +73,25 @@ async function ver(v) {
   pintar();
   try {
     if (v === "pedidos") await traer(true);
-    if (v === "nuevo") { carta = await mia("contaclub_equipo_carta"); if (vista === v) pintar(); }
+    if (v === "nuevo") { carta = await mia("contaclub_equipo_carta"); toma?.datos(carta); }
     if (v === "caja") { caja = await mia("contaclub_caja_ver", { p_negocio: null }); if (vista === v) pintar(); }
-  } catch (e) { if (!e.fuera) { aviso(e.message); const n = $(".nada"); if (n && vista === v) n.textContent = e.message; } }
+  } catch (e) { if (!e.fuera) { aviso(e.message); if (v === "nuevo") toma?.error(e.message); const n = $(".nada"); if (n && vista === v) n.textContent = e.message; } }
 }
 async function traer(conError) {
   let l; try { l = await mia("contaclub_equipo_pedidos"); } catch (e) { if (conError) throw e; return; }
   if (!yo) return;
   const antes = pedidos && new Set(pedidos.map(p => p.id)); nuevos = new Set(antes ? l.filter(p => !antes.has(p.id) && p.atendio !== yo.nombre).map(p => p.id) : []);
-  const igual = JSON.stringify(l) === JSON.stringify(pedidos); pedidos = l; contar();
+  const igual = JSON.stringify(l) === JSON.stringify(pedidos); pedidos = l; contar(); if (!igual) toma?.mesas();
   if (nuevos.size) { const p = l.find(x => nuevos.has(x.id)); aviso(`Pedido nuevo: ${p.mesa || p.cliente}`); navigator.vibrate?.([120, 60, 120]); }
   if (vista === "pedidos" && (!igual || $(".nada"))) pintar();
 }
 function contar() { const b = $('[data-v="pedidos"]'), n = (pedidos || []).filter(p => p.estado !== "entregado").length; if (b) b.innerHTML = `Pedidos${n ? `<em>${n}</em>` : ""}`; }
-const total = () => cuenta.reduce((s, x) => s + x.precio * x.n, 0);
 function pintar() {
-  const v = $("#v"), pie = $("#pie"), n = cuenta.reduce((s, x) => s + x.n, 0); if (!v) return;
-  pie.hidden = vista !== "nuevo" || !n; $("#ver-cuenta").innerHTML = `<span>Ver pedido (${n})</span><span>${COP(total())}</span>`;
+  const v = $("#v"); if (!v) return; const nuevo = vista === "nuevo";
+  $(".app").hidden = nuevo; $("#toma").hidden = !nuevo; if (nuevo) return;
   v.innerHTML = VISTAS[vista](); LISTO[vista]?.(v);
 }
 const hora = (f) => new Date(f).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" });
-const cosas = () => tipoNegocio(carta?.tipo).voz.cosas;
 
 const VISTAS = {
   pedidos() {
@@ -109,21 +107,12 @@ const VISTAS = {
         <div class="ped__btn">${falta.length ? `<button type="button" class="btn ${debe.length && yo.rol === "caja" ? "" : "btn--v"}" data-entregar="${ids(falta)}">Entregado</button>` : ""}${debe.length && yo.rol === "caja" ? `<button type="button" class="btn btn--n" data-cobrar="${ids(debe)}">Cobrar</button>` : ""}</div>${debe.length && falta.length ? `<button type="button" class="link" data-cancelar="${ids(debe.filter(x => x.estado !== "entregado"))}">Cancelar pedido</button>` : ""}</article>`;
     }).join("")}</div>` : `<p class="nada">No hay pedidos pendientes. Los que lleguen por el código QR también aparecen aquí.</p>`}`;
   },
-  nuevo() {
-    if (!carta) return `<h1>Nuevo pedido</h1><p class="nada">Cargando…</p>`;
-    const cats = [...new Set(carta.productos.map(p => p.categoria).filter(Boolean))], q = buscar.trim().toLowerCase(), l = carta.productos.filter(p => q ? p.nombre.toLowerCase().includes(q) : !cat || p.categoria === cat);
-    return `<h1>Nuevo pedido</h1>${carta.mesas.length ? `<p class="rot">¿Para dónde?</p><div class="fichas"><button type="button" data-mesa="" aria-pressed="${!mesa}">Mostrador</button>${carta.mesas.map(m => `<button type="button" data-mesa="${esc(m.id)}" aria-pressed="${mesa === m.id}">${esc(m.nombre)}</button>`).join("")}</div>` : ""}
-      <input class="buscar" type="search" id="buscar" placeholder="Buscar ${esc(cosas())}" aria-label="Buscar ${esc(cosas())}" value="${esc(buscar)}">
-      ${cats.length > 1 ? `<div class="fichas"><button type="button" data-cat="" aria-pressed="${!cat}">Todo</button>${cats.map(c => `<button type="button" data-cat="${esc(c)}" aria-pressed="${cat === c}">${esc(c)}</button>`).join("")}</div>` : ""}
-      ${l.length ? `<div class="prods ${cuenta.length ? "con-pie" : ""}">${l.map(p => { const n = enCuenta(p.id), no = p.quedan !== null && p.quedan <= n; return `<button type="button" data-prod="${esc(p.id)}" ${no && !n ? "disabled" : ""}><i ${foto(p.foto)}>${foto(p.foto) ? "" : esc(p.nombre[0])}</i><span><b>${esc(p.nombre)}</b><small>${COP(p.precio)}${p.quedan !== null ? p.quedan > 0 ? `, quedan ${p.quedan}` : ", agotado" : ""}</small></span>${n ? `<em>${n}</em>` : ""}</button>`; }).join("")}</div>` : `<p class="nada">${carta.productos.length ? "Nada coincide." : `El dueño todavía no ha agregado ${esc(cosas())}.`}</p>`}`;
-  },
   caja() {
     if (!caja) return `<h1>Caja</h1><p class="nada">Cargando…</p>`;
     const a = caja.abierta;
     return `<h1>Caja</h1><section class="cj">${a ? `<h2>La caja está abierta</h2><p>La abrió ${esc(a.por)} a las ${hora(a.desde)} con ${COP(a.base)}.</p><div><button type="button" class="btn btn--n" data-cj="cerrar">Cerrar caja</button><button type="button" class="btn" data-cj="sacar">Sacar plata</button></div>` : `<h2>La caja está cerrada</h2><p>Cuenta el efectivo que hay para dar vueltas y ábrela.</p><div><button type="button" class="btn btn--n" data-cj="abrir">Abrir caja</button></div>`}</section>`;
   },
 };
-const enCuenta = (id) => cuenta.filter(x => x.id === id).reduce((s, x) => s + x.n, 0);
 const LISTO = {
   pedidos(v) {
     const al = (s, fn) => $$(s, v).forEach(b => b.onclick = () => fn(Object.values(b.dataset)[0].split(","), b));
@@ -131,15 +120,8 @@ const LISTO = {
     al("[data-cobrar]", (ids) => cobrar(pedidos.filter(p => ids.includes(p.id)).reduce((s, p) => s + Number(p.total || 0), 0), async (m) => { await mia("contaclub_equipo_cobrar", { p_pedidos: ids, p_metodo: m }); aviso("Cobrado"); await traer(true); }));
     al("[data-cancelar]", (ids) => ventana(`<h2>¿Cancelar este pedido?</h2><p>Se quita de la lista y no cuenta como venta.</p>`, "Sí, cancelar", async () => { for (const id of ids) await mia("contaclub_equipo_estado", { p_pedido: id, p_estado: "cancelado" }); await traer(true); }, "Volver"));
   },
-  nuevo(v) {
-    $$("[data-mesa]", v).forEach(b => b.onclick = () => { mesa = b.dataset.mesa; guardaFila(pintar); }); $$("[data-cat]", v).forEach(b => b.onclick = () => { cat = b.dataset.cat; buscar = ""; guardaFila(pintar); });
-    const i = $("#buscar"); if (i) i.oninput = () => { buscar = i.value; const p = i.selectionStart; pintar(); const n = $("#buscar"); n.focus(); n.setSelectionRange(p, p); };
-    $$("[data-prod]", v).forEach(b => b.onclick = () => agregar(carta.productos.find(p => p.id === b.dataset.prod)));
-  },
   caja(v) { $$("[data-cj]", v).forEach(b => b.onclick = () => CAJA[b.dataset.cj]()); },
 };
-// Al repintar, las filas que se deslizan se quedan donde estaban.
-function guardaFila(fn) { const x = $$(".fichas").map(f => f.scrollLeft); fn(); $$(".fichas").forEach((f, i) => { f.scrollLeft = x[i] || 0; }); }
 async function hacer(b, fn) { if (b.disabled) return; b.disabled = true; try { await fn(); } catch (e) { if (!e.fuera) aviso(e.message); } if (b.isConnected) b.disabled = false; }
 
 /* ---------- Ventanas ---------- */
@@ -156,31 +138,10 @@ function cobrar(cuanto, fn) {
   const f = ventana(`<h2>¿Cómo pagó?</h2><div class="total"><span>Total</span><strong>${COP(cuanto)}</strong></div><div class="pies"><button type="button" class="btn btn--n" data-m="efectivo">Efectivo</button><button type="button" class="btn btn--v" data-m="transferencia">Transferencia</button></div>`, "", null);
   $$("[data-m]", f).forEach(b => b.onclick = () => f.enviar(() => fn(b.dataset.m)));
 }
-function agregar(p) {
-  const gs = carta.grupos.filter(g => g.productos.includes(p.id) && g.opciones.length);
-  if (!gs.length) { if (p.quedan !== null && enCuenta(p.id) >= p.quedan) { aviso(`Solo quedan ${p.quedan}`); return; } const ya = cuenta.find(x => x.id === p.id && !x.opciones.length); if (ya) ya.n++; else cuenta.push({ id: p.id, nombre: p.nombre, precio: Number(p.precio), n: 1, opciones: [], det: "", quedan: p.quedan }); guardaFila(pintar); return; }
-  ventana(`<h2>${esc(p.nombre)}</h2>${gs.map((g, i) => `<fieldset class="ops"><legend>${esc(g.nombre)}</legend>${g.opciones.map(o => `<label><input type="${g.unica ? "radio" : "checkbox"}" name="g${i}" value="${esc(o.id)}"><span>${esc(o.nombre)}</span>${Number(o.precio) ? `<small>+ ${COP(o.precio)}</small>` : ""}</label>`).join("")}</fieldset>`).join("")}`, "Agregar", (f) => {
-    gs.forEach((g, i) => { if (g.unica && !$(`[name=g${i}]:checked`, f)) throw new Error(`Falta elegir: ${g.nombre}`); });
-    if (p.quedan !== null && enCuenta(p.id) >= p.quedan) throw new Error(`Solo quedan ${p.quedan}.`);
-    const ops = $$("input:checked", f).map(x => gs.flatMap(g => g.opciones).find(o => o.id === x.value));
-    cuenta.push({ id: p.id, nombre: p.nombre, precio: Number(p.precio) + ops.reduce((s, o) => s + Number(o.precio || 0), 0), n: 1, opciones: ops.map(o => o.id), det: ops.map(o => o.nombre).join(", "), quedan: p.quedan }); pintar();
-  });
-}
-function verCuenta() {
-  const m = carta.mesas.find(x => x.id === mesa), caja = yo.rol === "caja";
-  const f = ventana(`<h2>${m ? esc(m.nombre) : "Mostrador"}</h2><div>${cuenta.map((x, i) => `<div class="lin"><span><b>${esc(x.nombre)}</b><small>${x.det ? esc(x.det) + ". " : ""}${COP(x.precio * x.n)}</small></span><div class="mm"><button type="button" data-menos="${i}" aria-label="Quitar uno de ${esc(x.nombre)}">−</button><output>${x.n}</output><button type="button" data-mas="${i}" aria-label="Agregar uno de ${esc(x.nombre)}">+</button></div></div>`).join("")}</div>
-    <div class="total"><span>Total</span><strong>${COP(total())}</strong></div><label class="campo"><span>Nombre del cliente (opcional)</span><input name="cliente" maxlength="60" autocomplete="off" value="${esc(cliente)}"></label><label class="campo"><span>Nota (opcional)</span><input name="nota" maxlength="200" autocomplete="off" placeholder="Sin cebolla" value="${esc(nota)}"></label>
-    ${caja ? `<button type="button" class="link" id="cobrar-ya">Ya pagó: enviar y cobrar</button>` : ""}`, "Enviar pedido", () => enviar(null), "Seguir agregando");
-  f.cliente.oninput = () => { cliente = f.cliente.value; }; f.nota.oninput = () => { nota = f.nota.value; };
-  const mover = (i, d) => { const x = cuenta[i]; if (d > 0 && x.quedan !== null && enCuenta(x.id) >= x.quedan) { aviso(`Solo quedan ${x.quedan}`); return; } x.n += d; if (!x.n) cuenta.splice(i, 1); pintar(); if (cuenta.length) { const y = ven.scrollTop; verCuenta(); ven.scrollTop = y; } else ven.close(); };
-  $$("[data-menos]", f).forEach(b => b.onclick = () => mover(+b.dataset.menos, -1)); $$("[data-mas]", f).forEach(b => b.onclick = () => mover(+b.dataset.mas, 1));
-  const ya = $("#cobrar-ya"); if (ya) ya.onclick = () => cobrar(total(), enviar);
-}
-async function enviar(metodo) {
-  const r = await mia("contaclub_equipo_pedir", { p_items: cuenta.map(x => ({ id: x.id, cantidad: x.n, opciones: x.opciones })), p_nota: nota.trim() || null, p_mesa: mesa || null, p_cliente: cliente.trim() || null, p_metodo: metodo });
-  const visto = total(); cuenta = []; nota = cliente = ""; mesa = ""; buscar = "";
-  // Si el dueño cambió un precio mientras tanto, manda el de la base.
-  aviso(Number(r.total) === visto ? (metodo ? "Pedido cobrado" : "Pedido enviado") : `Pedido enviado. El total quedó en ${COP(r.total)}`); ver("pedidos");
+async function enviar(x) {
+  const r = await mia("contaclub_equipo_pedir", { p_items: x.items.map(i => ({ id: i.id, cantidad: i.cantidad, opciones: i.opciones })), p_nota: x.nota, p_mesa: x.mesa?.id || null, p_cliente: x.cliente, p_metodo: x.metodo });
+  traer(); mia("contaclub_equipo_carta").then(c => { carta = c; toma?.datos(c); }).catch(() => {});   // lo que queda ya cambió
+  return r;
 }
 const plata = (n, t) => `<label class="campo"><span>${t}</span><input name="${n}" data-plata inputmode="numeric" autocomplete="off"></label>`;
 const CAJA = {

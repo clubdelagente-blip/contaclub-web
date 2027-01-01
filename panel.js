@@ -6,6 +6,10 @@
    nada. La configuración guiada vive en empezar.html.
    ============================================================ */
 import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
+import { abrirPedido, refrescarPedido } from './tomar-pedido.js?v=1';
+
+// dashboard.js abre esta pantalla en "Nuevo pedido" y la pone al día.
+window.ccTomarPedido = abrirPedido; window.ccRefrescarPedido = refrescarPedido;
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
