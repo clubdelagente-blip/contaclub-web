@@ -1,85 +1,67 @@
 /* ============================================================
-   ContaClub — landing pública. Trae los planes reales desde
-   contaclub_planes (el mismo panel que administra el Admin de
-   ContaClub, ver admin.html) en vez de precios quemados acá -- si
-   cambian un precio o las características en el Admin, se reflejan
-   solas. Elegir un plan solo GUARDA la elección (localStorage) y
-   manda a registro.html -- el plan de verdad se asigna a la fila de
-   "aliados" recién creada (ver registro.js), nunca antes de que
-   exista la cuenta.
+   ContaClub, planes de la portada. Salen de contaclub_planes (lo que se
+   edita en admin.html), nunca quemados acá. Elegir un plan solo GUARDA la
+   elección (localStorage) y manda a registro.html: se asigna a la fila de
+   "aliados" al crear la cuenta (ver registro.js).
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
 
-const $ = (s) => document.querySelector(s);
-const nf = new Intl.NumberFormat("es-CO");
+const nf = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 const COP = (n) => "$" + nf.format(Math.round(n || 0));
-const pct = (n) => Number(n * 100).toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const A_LA_VISTA = 4;
 
-function receiptHtml(p) {
-  const esFijo = p.mensualidad != null;
-  const planFor = p.nivel === 1
-    ? "Para negocios que están arrancando con el pedido digital"
-    : esFijo
-    ? "Para negocios con ventas estables que quieren todo incluido"
-    : p.minimo_mensual
-    ? "Para negocios que quieren pagar según lo que venden"
-    : "Para negocios que no quieren mensualidad fija";
-  const features = String(p.caracteristicas || "").split("\n").map(f => f.trim()).filter(Boolean);
-  const featuresHtml = features.length ? `<ul class="receipt-features">${features.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : "";
+// El Admin escribe las características como texto libre: se descartan los
+// títulos ("Incluye:"), la frase de presentación y el beneficio especial,
+// que ya se explica junto al precio.
+function beneficios(texto) {
+  const lineas = String(texto || "").split("\n").map(l => l.trim()).filter(Boolean);
+  const corte = lineas.findIndex(l => l.endsWith(":"));
+  const lista = [];
+  if (corte >= 0 && /todo lo del plan b[aá]sico/i.test(lineas[corte])) lista.push("Todo lo del plan Básico");
+  lineas.slice(corte + 1).forEach(l => { if (!l.endsWith(":") && !/^beneficio especial/i.test(l)) lista.push(l.replace(/\.$/, "")); });
+  return lista;
+}
+const items = (l) => `<ul>${l.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`;
 
-  let cuerpo;
-  if (esFijo) {
-    const totalPrimerMes = Number(p.implementacion || 0) + Number(p.mensualidad || 0);
-    cuerpo = `
-      <div class="line-item"><span class="desc">Implementación (una vez)</span><span class="fill"></span><span class="amt mono">${COP(p.implementacion)}</span></div>
-      <div class="line-item"><span class="desc">Mensualidad, todo incluido</span><span class="fill"></span><span class="amt mono">${COP(p.mensualidad)}</span></div>
-      <hr>
-      <div class="line-item total"><span class="desc">Total primer mes</span><span class="fill"></span><span class="amt mono">${COP(totalPrimerMes)}</span></div>
-      <div style="text-align:center"><span class="badge-cero">Desde el mes 2: ${COP(p.mensualidad)}/mes fijo</span></div>
-      <p class="note">COP · 0% comisión por pedido · Cancela cuando quieras</p>`;
-  } else {
-    const leyendaPct = p.umbral_facturacion != null
-      ? `de lo que factures sobre ${COP(p.umbral_facturacion)}/mes, cobrado cada mes`
-      : `de todo lo que factures por la carta, cada mes`;
-    cuerpo = `
-      <div class="line-item total"><span class="desc">Para empezar</span><span class="fill"></span><span class="amt mono">$0</span></div>
-      <div class="recurring-row"><span class="amt mono">${pct(p.porcentaje_volumen)}%</span><span class="lbl">${leyendaPct}</span>${p.minimo_mensual ? `<span class="lbl"><strong>Mínimo ${COP(p.minimo_mensual)} al mes</strong>, desde tu primer mes completo</span>` : ""}</div>
-      ${p.implementacion ? `
-      <div class="line-item" style="margin-top:10px"><span class="desc">Implementación personalizada (opcional)</span><span class="fill"></span><span class="amt mono">${COP(p.implementacion)}</span></div>
-      <p class="note" style="margin-top:4px">Si la contratas, no se te cobra ${p.minimo_mensual ? "nada" : `el ${pct(p.porcentaje_volumen)}%`} durante los primeros 2 meses.</p>` : ""}
-      <p class="note">COP · ${p.minimo_mensual ? "Pagas el mayor de los dos valores" : "Sin mensualidad fija"} · Cancela cuando quieras</p>`;
-  }
-
+function planHtml(p, recomendado) {
+  const fijo = p.mensualidad != null;
+  const impl = Number(p.implementacion || 0);
+  const para = p.nivel === 1 ? "Para ordenar tus ventas y tus cuentas desde el mostrador."
+    : fijo ? "Para que tus clientes pidan solos desde la mesa."
+    : "Para que te lo dejemos montado y pagues según vendes.";
+  const nota = fijo
+    ? (impl ? `Más ${COP(impl)} de implementación, una sola vez.` : "Sin costo de instalación ni comisión por pedido.")
+    : `${p.umbral_facturacion != null ? `De lo que factures sobre ${COP(p.umbral_facturacion)} al mes.` : "De tus ventas por la carta, cada mes."}${p.minimo_mensual ? ` Mínimo ${COP(p.minimo_mensual)} desde tu primer mes completo.` : ""}`;
+  const lista = beneficios(p.caracteristicas);
+  const resto = lista.slice(A_LA_VISTA);
   return `
-  <div class="package-col">
-    <div class="plan-head"><span class="plan-name">${esc(p.nombre)}</span><span class="plan-for">${planFor}</span></div>
-    <div class="receipt-edge top"></div>
-    <div class="receipt">
-      <h3>Tu factura ContaClub</h3>
-      <div class="brand-name">${esc(p.nombre)}</div>
-      <hr>
-      ${cuerpo}
-      ${featuresHtml}
-      <div class="elegir"><button type="button" class="btn btn--primario" data-plan="${p.id}" style="width:100%">Elegir este plan</button></div>
-    </div>
-    <div class="receipt-edge bottom"></div>
-  </div>`;
+  <article class="plan${recomendado ? " plan--top" : ""}">
+    ${recomendado ? `<span class="plan__sello">Recomendado</span>` : ""}
+    <h3>${esc(p.nombre)}</h3>
+    <p class="plan__para">${para}</p>
+    <p class="plan__precio">${fijo ? `${COP(p.mensualidad)}<small>al mes</small>` : `${nf.format(p.porcentaje_volumen * 100)}%`}</p>
+    <p class="plan__nota">${nota}</p>
+    <button type="button" class="btn ${recomendado ? "btn--naranja" : "btn--linea"}" data-plan="${esc(p.id)}">Elegir ${esc(p.nombre)}</button>
+    ${items(lista.slice(0, A_LA_VISTA))}
+    ${resto.length ? `<details><summary>Ver todo lo que incluye</summary>${items(resto)}</details>` : ""}
+    ${!fijo && impl ? `<p class="plan__nota" style="margin:18px 0 0">Montaje personalizado opcional: ${COP(impl)}, una sola vez. Si lo contratas, tus primeros 2 meses no tienen cobro.</p>` : ""}
+  </article>`;
 }
 
 async function cargarPlanes() {
-  const cont = $("#planes-lista");
-  if (!cont) return;
+  const cont = document.getElementById("planes-lista");
   const { data: planes } = await supabase.from("contaclub_planes").select("*").eq("activo", true).order("orden");
   if (!planes?.length) {
-    cont.innerHTML = `<p class="muted" style="text-align:center;padding:20px 0">Todavía no hay paquetes disponibles -- escríbenos.</p>`;
+    cont.innerHTML = `<p class="cargando">No pudimos cargar los planes. Recarga la página o <a href="registro.html">crea tu cuenta</a> y elige ahí.</p>`;
     return;
   }
-  cont.innerHTML = `<div class="packages">${planes.map(receiptHtml).join("")}</div>`;
+  // Recomendado: el primer plan con mensualidad fija que trae la carta con QR
+  const top = planes.find(p => p.nivel !== 1 && p.mensualidad != null);
+  cont.innerHTML = `<div class="planes__fila">${planes.map(p => planHtml(p, p === top)).join("")}</div>`;
   cont.querySelectorAll("[data-plan]").forEach(btn => btn.addEventListener("click", () => {
     try { localStorage.setItem("contaclub_plan_id", btn.dataset.plan); } catch {}
     location.href = "registro.html";
   }));
 }
-function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-
 cargarPlanes();

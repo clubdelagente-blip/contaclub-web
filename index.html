@@ -3,293 +3,220 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ContaClub — carta digital, mesas y contabilidad en un solo lugar</title>
+<title>ContaClub: carta digital con QR, pedidos y cuentas para tu negocio</title>
+<meta name="description" content="Tus clientes escanean, piden desde la mesa y la venta queda anotada sola. Carta digital, pedidos, inventario y cuentas para restaurantes, cafés y heladerías.">
+<meta name="theme-color" content="#0B3D2E">
+<meta property="og:title" content="ContaClub: escanean, piden y la venta se anota sola">
+<meta property="og:description" content="Carta digital con QR, pedidos por mesa, inventario y cuentas en un solo lugar.">
+<meta property="og:image" content="https://contaclub.online/marca/compartir.png">
+<meta property="og:url" content="https://contaclub.online/">
+<link rel="icon" href="marca/icono-app.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --bg:#F6F2E9;
-    --surface:#FFFFFF;
-    --fg:#17241D;
-    --muted:#5C6C61;
-    --accent:#0E6B52;
-    --accent-ink:#F3FBF7;
-    --accent-soft:#E3EFE7;
-    --highlight:#C97A2E;
-    --highlight-soft:#F6E6D3;
-    --line:rgba(23,36,29,0.14);
-    --shadow:0 18px 40px -22px rgba(23,36,29,0.35);
-  }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{
-    margin:0;
-    background:var(--bg);
-    color:var(--fg);
-    font-family:'Inter',system-ui,sans-serif;
-    padding:28px 20px 64px;
-  }
-  h1,h2,h3{font-family:'Space Grotesk',system-ui,sans-serif;text-wrap:balance;margin:0}
-  .mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
-  .wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
-  p{margin:0;color:var(--fg);line-height:1.55}
-  a{color:inherit}
-  .muted{color:var(--muted)}
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;padding:13px 22px;font-size:14.5px;font-weight:600;font-family:'Inter',sans-serif;border:1.5px solid transparent;cursor:pointer;text-decoration:none;transition:transform .12s ease, opacity .15s ease}
-  .btn:active{transform:scale(.98)}
-  .btn--primario{background:var(--accent);color:var(--accent-ink)}
-  .btn--primario:hover{opacity:.92}
-  .btn--ghost{background:transparent;border-color:var(--line);color:var(--fg)}
-
-  .nav{display:flex;align-items:center;justify-content:space-between;max-width:760px;margin:0 auto 8px}
-  .brand{font-family:'Space Grotesk';font-weight:700;font-size:19px;text-decoration:none;color:var(--fg)}
-  .brand span{color:var(--accent)}
-
-  .hero{display:flex;flex-direction:column;gap:18px}
-  .eyebrow{display:inline-flex;align-items:center;gap:8px;width:fit-content;font-family:'IBM Plex Mono';font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:6px 14px}
-  .hero h1{font-size:clamp(34px,8vw,52px);line-height:1.02;letter-spacing:-0.02em}
-  .hero .lede{font-size:18px;max-width:52ch;color:var(--muted)}
-  .hero-stats{display:flex;flex-wrap:wrap;gap:28px;margin-top:4px}
-  .hero-stats div{display:flex;flex-direction:column;gap:2px}
-  .hero-stats .num{font-family:'Space Grotesk';font-size:22px;font-weight:700}
-  .hero-stats .lbl{font-size:12.5px;color:var(--muted)}
-  .hero-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
-
-  .sec-head{display:flex;flex-direction:column;gap:6px;margin-bottom:22px}
-  .sec-head .tag{font-family:'IBM Plex Mono';font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--highlight)}
-  .sec-head h2{font-size:clamp(22px,5vw,28px)}
-
-  .problemas{display:grid;gap:14px}
-  .problema{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
-  .problema .glyph{font-family:'Space Grotesk';font-weight:700;color:var(--highlight);font-size:14px;flex:none;width:28px;height:28px;border-radius:50%;background:var(--highlight-soft);display:flex;align-items:center;justify-content:center}
-  .problema strong{display:block;font-size:15px;margin-bottom:3px}
-  .problema span{font-size:14px;color:var(--muted)}
-
-  .catgrid{display:flex;flex-direction:column;gap:14px}
-  .catblock{border:1px solid var(--line);border-radius:14px;padding:18px 20px;background:var(--surface);min-width:0}
-  .catblock h3{font-size:16px;margin-bottom:6px}
-  .catblock .lede{font-size:13.5px;color:var(--muted);margin-bottom:10px;max-width:60ch}
-  .catblock ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
-  .catblock li{font-size:13.5px;color:var(--fg)}
-  .catblock li::marker{color:var(--accent)}
-  .catblock .kicker{font-family:'IBM Plex Mono';font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
-
-  .packages{display:grid;grid-template-columns:repeat(3, 1fr);gap:18px;align-items:stretch}
-  .package-col{display:flex;flex-direction:column;gap:10px}
-  .plan-head{display:flex;flex-direction:column;gap:3px;text-align:center}
-  .plan-head .plan-name{font-family:'Space Grotesk';font-weight:700;font-size:17px}
-  .plan-head .plan-for{font-size:12px;color:var(--muted)}
-  .recurring-row{display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center;background:var(--accent-soft);border-radius:10px;padding:10px 12px;margin-top:4px}
-  .recurring-row .amt{font-family:'IBM Plex Mono';font-weight:700;color:var(--accent);font-size:15px}
-  .recurring-row .lbl{font-size:11.5px;color:var(--muted)}
-  .receipt{width:100%;max-width:420px;background:var(--surface);box-shadow:var(--shadow);padding:28px 26px 8px;position:relative;margin:0 auto}
-  .receipt-features{text-align:left;margin:14px 0;padding-left:18px}
-  .receipt-features li{font-size:12.5px;color:var(--muted);margin-bottom:5px;line-height:1.4}
-  .receipt-features li::marker{color:var(--accent)}
-  .receipt-edge{height:12px;width:100%;max-width:420px;margin:0 auto;background-image:radial-gradient(circle at 10px 10px, var(--bg) 9px, transparent 10px);background-size:20px 20px;background-repeat:repeat-x}
-  .receipt-edge.top{background-position:top;transform:translateY(1px)}
-  .receipt-edge.bottom{background-position:bottom;transform:translateY(-1px) rotate(180deg)}
-  .receipt h3{font-family:'IBM Plex Mono';font-size:13px;letter-spacing:.06em;text-transform:uppercase;text-align:center;color:var(--muted)}
-  .receipt .brand-name{font-family:'Space Grotesk';font-size:20px;font-weight:700;text-align:center;margin-top:2px}
-  .receipt hr{border:none;border-top:1px dashed var(--line);margin:18px 0}
-  .line-item{display:flex;align-items:baseline;gap:8px;font-size:14px;padding:6px 0}
-  .line-item .desc{flex:1;min-width:0}
-  .line-item .fill{flex:1;border-bottom:1px dotted var(--line);margin:0 2px;transform:translateY(-4px);min-width:12px}
-  .line-item .amt{font-family:'IBM Plex Mono';font-weight:600;white-space:nowrap}
-  .line-item.total .desc, .line-item.total .amt{font-size:16px;font-weight:700;color:var(--accent)}
-  .line-item.total{padding-top:12px}
-  .badge-cero{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:12.5px;font-weight:600;background:var(--accent-soft);color:var(--accent);padding:7px 12px;border-radius:999px}
-  .receipt .note{font-size:12px;color:var(--muted);text-align:center;margin:16px 0 20px;font-family:'IBM Plex Mono'}
-  .receipt .elegir{display:block;text-align:center;margin:0 0 20px}
-
-  .compare-wrap{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow-x:auto}
-  .compare-wrap table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:480px;margin:0}
-  .compare-wrap th,.compare-wrap td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
-  .compare-wrap th{font-family:'Space Grotesk';font-size:13px;color:var(--muted);font-weight:600}
-  .compare-wrap td.hl{color:var(--accent);font-weight:700}
-  .compare-wrap tr:last-child td{border-bottom:none}
-  .compare-wrap th:first-child,.compare-wrap td:first-child{padding-left:16px}
-  .compare-wrap th:last-child,.compare-wrap td:last-child{padding-right:16px}
-
-  .timeline{display:flex;flex-direction:column}
-  .fase{display:flex;gap:16px;padding-bottom:26px;position:relative}
-  .fase:last-child{padding-bottom:0}
-  .fase .dot-col{display:flex;flex-direction:column;align-items:center;flex:none}
-  .fase .dot{width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-family:'Space Grotesk';font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none}
-  .fase .stem{flex:1;width:1px;background:var(--line);margin-top:4px}
-  .fase .body{padding-top:2px;min-width:0}
-  .fase h3{font-size:15.5px;margin-bottom:3px}
-  .fase .when{font-family:'IBM Plex Mono';font-size:11.5px;color:var(--highlight);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:4px}
-  .fase p{font-size:13.5px;color:var(--muted)}
-
-  .closing{border:1px solid var(--line);border-radius:16px;padding:26px;background:var(--surface);display:flex;flex-direction:column;gap:10px;text-align:left}
-  .closing h2{font-size:22px}
-  .closing .legal{font-size:12px;color:var(--muted);margin-top:8px}
-
-  @media (max-width:700px){ .packages{grid-template-columns:repeat(2, 1fr)} }
-  @media (max-width:480px){ .packages{grid-template-columns:1fr} }
-  @media (max-width:480px){ .hero-stats{gap:20px} }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="landing.css?v=1">
+<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
 
-<div class="nav">
-  <a href="index.html" class="brand">Conta<span>Club</span></a>
-  <a href="login.html" class="btn btn--ghost" style="padding:9px 16px;font-size:13px">Iniciar sesión</a>
-</div>
-
-<div class="wrap">
-
-  <section class="hero">
-    <span class="eyebrow">ContaClub</span>
-    <h1>La carta, las mesas y la caja de tu negocio, en un solo lugar.</h1>
-    <p class="lede">Carta digital por QR, mesas compartidas, cobro propio y contabilidad del día a día — sin pagarle comisión a nadie por cada venta.</p>
-    <div class="hero-stats">
-      <div><span class="num mono">2</span><span class="lbl">planes, a tu medida</span></div>
-      <div><span class="num mono">100%</span><span class="lbl">de lo que cobras, para ti</span></div>
-      <div><span class="num mono">1</span><span class="lbl">semana para estar operando</span></div>
+<header class="nav" id="nav">
+  <div class="ancho nav__fila">
+    <a class="logo" href="#inicio" aria-label="ContaClub, inicio">
+      <svg class="logo__iso" viewBox="0 0 64 64" aria-hidden="true"><path class="iso-c" pathLength="100" d="M54 20a10 10 0 0 0-10-10H20a10 10 0 0 0-10 10v24a10 10 0 0 0 10 10h24a10 10 0 0 0 10-10"/><rect class="iso-p" x="25" y="25" width="14" height="14" rx="4"/></svg>
+      <span>ContaClub</span>
+    </a>
+    <nav class="nav__enlaces" aria-label="Principal">
+      <a href="#carta">La carta</a><a href="#ventajas">Ventajas</a><a href="#planes">Planes</a><a href="#preguntas">Preguntas</a>
+    </nav>
+    <div class="nav__acciones">
+      <a class="nav__entrar" href="login.html">Iniciar sesión</a>
+      <a class="btn btn--naranja btn--chico" href="#planes">Empezar</a>
     </div>
-    <div class="hero-cta">
-      <a href="#planes" class="btn btn--primario">Ver planes</a>
-      <a href="registro.html" class="btn btn--ghost">Crear mi cuenta</a>
-    </div>
-  </section>
+  </div>
+</header>
 
-  <section>
-    <div class="sec-head"><span class="tag">El problema</span><h2>Hoy esto se resuelve a mano, o no se resuelve</h2></div>
-    <div class="problemas">
-      <div class="problema"><span class="glyph">1</span><div><strong>Cobrar una mesa compartida es un lío</strong><span>Cuatro personas piden por separado y alguien tiene que sumar todo a mano, a veces mal, antes de cobrar.</span></div></div>
-      <div class="problema"><span class="glyph">2</span><div><strong>Cuadrar caja al final del día toma horas</strong><span>Gastos en papelitos, ingresos en la memoria, y nadie sabe en qué se fue la plata del mes hasta que ya pasó.</span></div></div>
-      <div class="problema"><span class="glyph">3</span><div><strong>Las apps de domicilios se quedan con tu margen</strong><span>Entre el 20% y el 30% de cada pedido se va en comisión antes de que la venta te toque el bolsillo.</span></div></div>
-    </div>
-  </section>
+<main id="contenido">
 
-  <section>
-    <div class="sec-head"><span class="tag">Qué incluye</span><h2>Esto va mucho más allá de un cuaderno de cuentas</h2>
-      <p class="muted" style="margin-top:4px;max-width:62ch">ContaClub no es solo una app de ingresos y gastos -- es la forma en que tu negocio toma el pedido, lo cobra, lo prepara y lo entrega. La contabilidad es apenas una de siete piezas.</p>
-    </div>
-    <div class="catgrid">
-
-      <div class="catblock">
-        <span class="kicker">Carta digital</span>
-        <h3>La carta que ve tu cliente</h3>
-        <p class="lede">Un QR que abre tu menú real, con fotos, no un PDF ni una lista de texto.</p>
-        <ul>
-          <li>Categorías con color propio, fotos grandes con zoom y toppings/modificadores por producto (tamaños, salsas, adiciones).</li>
-          <li>Personalización de marca: logo, portada y color de acento de tu carta.</li>
-          <li>Productos agotados se marcan solos y dejan de poder pedirse -- nunca vendes algo que no tienes.</li>
-        </ul>
+<!-- ---------- Portada ---------- -->
+<section class="hero" id="inicio">
+  <div class="ancho hero__fila">
+    <div class="hero__texto">
+      <h1 id="hero-titulo">Escanean, piden y la venta se anota sola.</h1>
+      <p>Carta digital con QR, pedidos por mesa, inventario y cuentas. Todo en un solo lugar, hecho para restaurantes, cafés y heladerías.</p>
+      <div class="hero__cta">
+        <a class="btn btn--naranja" href="#planes">Elegir mi plan</a>
+        <a class="btn btn--linea" href="#carta">Probar la carta</a>
       </div>
-
-      <div class="catblock">
-        <span class="kicker">Mesas compartidas</span>
-        <h3>Una mesa, una sola cuenta</h3>
-        <p class="lede">Varias personas escanean el mismo QR y cada quien pide lo suyo -- el sistema los une solo.</p>
-        <ul>
-          <li>Tres formas de pagar: cada quien lo suyo, uno paga toda la mesa, o "alguien más paga por mí".</li>
-          <li>Quien paga por todos ve el desglose tipo factura: cada producto, su valor y quién lo pidió -- no un número ciego.</li>
-          <li>El negocio cobra la mesa completa de un clic, sin sumar nada a mano ni duplicar lo que ya pagó alguien por separado.</li>
-        </ul>
-      </div>
-
-      <div class="catblock">
-        <span class="kicker">Cobro y logística</span>
-        <h3>Cobras tú, no un tercero</h3>
-        <p class="lede">El dinero llega directo a tu cuenta -- nadie se queda con un porcentaje en el camino.</p>
-        <ul>
-          <li>Efectivo o transferencia, con tu propia llave de pago (Nequi, Bancolombia, Bre-B) y comprobante adjunto.</li>
-          <li>Recoger en el local o domicilio, con el valor y el tiempo estimado que tú definas.</li>
-          <li>El cliente copia el valor exacto a pagar con un toque -- menos errores de transferencia.</li>
-        </ul>
-      </div>
-
-      <div class="catblock">
-        <span class="kicker">Operación de cocina y mostrador</span>
-        <h3>Cada pedido, bajo control</h3>
-        <p class="lede">El estado del pedido y el estado del pago son cosas distintas -- cada uno se mueve por su lado.</p>
-        <ul>
-          <li>Cinco pasos: Pendiente → Aceptado → En preparación → Listo → Entregado, con folio corto para identificar cada uno.</li>
-          <li>Blindado contra doble clic: nunca se duplica un pedido por tocar "enviar" dos veces en una conexión lenta.</li>
-          <li>"Nuevo pedido" para ventas tomadas en mostrador o con carta física: el mesero ve la carta real y el pedido llega exactamente igual que uno por QR.</li>
-        </ul>
-      </div>
-
-      <div class="catblock">
-        <span class="kicker">Inventario</span>
-        <h3>Sabes qué te queda, sin contar a mano</h3>
-        <p class="lede">El stock se descuenta solo con cada venta confirmada.</p>
-        <ul>
-          <li>Aviso temprano cuando un producto está por agotarse, y bloqueo automático cuando llega a cero.</li>
-          <li>Si cancelas un pedido, el stock se restaura solo -- nunca queda descuadrado.</li>
-        </ul>
-      </div>
-
-      <div class="catblock">
-        <span class="kicker">Fidelización</span>
-        <h3>Clientes que vuelven</h3>
-        <p class="lede">Un programa de sellos sin necesidad de una app ni una tarjeta física.</p>
-        <ul>
-          <li>Cada compra suma un sello por WhatsApp; al llegar a la meta, el cliente recibe el premio que tú definas.</li>
-        </ul>
-      </div>
-
-      <div class="catblock">
-        <span class="kicker">Mi Contabilidad</span>
-        <h3>Y sí, también tus cuentas en orden</h3>
-        <p class="lede">La pieza que mucha gente espera de entrada -- acá es una más de siete, no el producto completo.</p>
-        <ul>
-          <li>Ingresos y gastos por categoría, con gastos recurrentes (arriendo, nómina) que se renuevan solos cada mes.</li>
-          <li>Gráfica de en qué se va la plata, balance con filtros por día/semana/mes/rango y comparación contra el periodo anterior.</li>
-          <li>Cada venta de la carta entra sola al balance apenas se marca pagada -- no hay que digitarla dos veces.</li>
-        </ul>
-      </div>
-
+      <ol class="pasos" id="pasos" aria-label="Cómo viaja un pedido">
+        <li>Escanea</li><li>Pide</li><li>Te llega</li><li>Se anota</li>
+      </ol>
     </div>
-  </section>
 
-  <section id="planes">
-    <div class="sec-head"><span class="tag">Precio</span><h2>Elige el plan según cómo crece tu negocio</h2></div>
-    <div id="planes-lista">
-      <p class="muted" style="text-align:center;padding:20px 0">Cargando planes…</p>
+    <div class="escena" id="escena" data-paso="0" role="img" aria-label="Un cliente escanea el código de la mesa, pide desde la carta, el pedido llega al negocio y la venta se suma al balance.">
+      <div class="escena__disco" aria-hidden="true"></div>
+      <div class="tel tel--hero" aria-hidden="true">
+        <div class="tel__pantalla">
+          <div class="feed-h" id="hero-feed"></div>
+          <div class="tel__barra"><i></i><b>Mesa 4</b></div>
+          <div class="tel__enviado">Pedido enviado <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        </div>
+      </div>
+      <div class="qr" aria-hidden="true"><div class="qr__marco" id="qr"></div><span>Mesa 4</span><i class="qr__laser"></i></div>
+      <div class="aviso" aria-hidden="true">
+        <span class="aviso__campana"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20a2.2 2.2 0 0 0 4 0"/></svg></span>
+        <div><small>Nuevo pedido, Mesa 4</small><strong id="aviso-plato">Hamburguesa</strong></div>
+      </div>
+      <div class="caja" aria-hidden="true">
+        <small>Ventas de hoy</small>
+        <strong id="caja-total">$384.000</strong>
+        <div class="caja__barras"><i style="--a:.38"></i><i style="--a:.55"></i><i style="--a:.45"></i><i style="--a:.7"></i><i style="--a:.62"></i><i class="hoy"></i></div>
+        <em id="caja-mas">+ $22.000</em>
+      </div>
+      <button class="pausa" id="pausa" type="button" aria-label="Pausar animación"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section>
-    <div class="sec-head"><span class="tag">Contexto de mercado</span><h2>Lo que cuesta resolverlo por partes</h2></div>
-    <div class="compare-wrap">
-      <table>
-        <thead><tr><th>Incluye</th><th>Software contable solo</th><th>Menú QR a la medida</th><th>ContaClub</th></tr></thead>
-        <tbody>
-          <tr><td>Carta digital + mesas</td><td class="muted">No</td><td>Sí</td><td class="hl">Sí</td></tr>
-          <tr><td>Ingresos, gastos y balance</td><td>Sí</td><td class="muted">No</td><td class="hl">Sí</td></tr>
-          <tr><td>Cobro propio sin intermediario</td><td class="muted">No</td><td class="muted">Depende</td><td class="hl">Sí</td></tr>
-          <tr><td>Fidelización por WhatsApp</td><td class="muted">No</td><td class="muted">Rara vez</td><td class="hl">Sí</td></tr>
-          <tr><td>Mensualidad</td><td>$49.000 – $163.900</td><td>Cotización aparte</td><td class="hl">Según el plan que elijas</td></tr>
-        </tbody>
-      </table>
+<div class="cinta" aria-hidden="true"><div class="cinta__pista" id="cinta"></div></div>
+
+<!-- ---------- Carta que se prueba ---------- -->
+<section class="carta" id="carta">
+  <div class="ancho carta__fila">
+    <div class="carta__texto" data-entra>
+      <h2>Una carta que se desliza y provoca.</h2>
+      <p>Cada plato ocupa toda la pantalla, como los videos que tu cliente ya ve en el celular. Sin descargar nada: escanea y listo.</p>
+      <p class="carta__pregunta" id="tipo-titulo">¿Qué negocio tienes?</p>
+      <div class="tipos" id="tipos" role="group" aria-labelledby="tipo-titulo"></div>
+      <ul class="lista">
+        <li>Tu logo, tus colores y tus categorías.</li>
+        <li>Tamaños, salsas y adiciones en cada plato.</li>
+        <li>Lo que se agota deja de poder pedirse.</li>
+      </ul>
     </div>
-  </section>
-
-  <section>
-    <div class="sec-head"><span class="tag">Implementación</span><h2>De la carta en papel a operando, en 4 fases</h2></div>
-    <div class="timeline">
-      <div class="fase"><div class="dot-col"><div class="dot mono">1</div><div class="stem"></div></div><div class="body"><span class="when">Días 1-2</span><h3>Configuración</h3><p>Cargas tu carta: productos, precios, fotos y toppings. Defines tus mesas y se generan sus códigos QR.</p></div></div>
-      <div class="fase"><div class="dot-col"><div class="dot mono">2</div><div class="stem"></div></div><div class="body"><span class="when">Primera semana</span><h3>Puesta en marcha</h3><p>Colocas los QR en las mesas, capacitación corta al personal, y recibes tus primeros pedidos reales.</p></div></div>
-      <div class="fase"><div class="dot-col"><div class="dot mono">3</div><div class="stem"></div></div><div class="body"><span class="when">Semana 2</span><h3>Contabilidad activa</h3><p>Activas Mi Contabilidad: primeros gastos e ingresos, categorías propias y gastos recurrentes como arriendo o nómina.</p></div></div>
-      <div class="fase"><div class="dot-col"><div class="dot mono">4</div></div><div class="body"><span class="when">Mes 1 en adelante</span><h3>Optimización</h3><p>Activas stock, domicilio o recoger, revisas la gráfica de gastos y personalizas colores y marca de tu carta.</p></div></div>
+    <div class="demo" data-entra>
+      <div class="demo__mancha" aria-hidden="true"></div>
+      <div class="tel" id="tel-demo">
+        <div class="tel__pantalla">
+          <div class="feed" id="feed" tabindex="0" role="region" aria-label="Carta de ejemplo, desliza para ver los platos"></div>
+          <div class="feed__arriba"><span class="feed__logo" id="feed-logo"></span><div class="feed__cats" id="feed-cats"></div></div>
+          <div class="feed__pedido" id="feed-pedido" aria-live="polite"><span></span><strong></strong></div>
+        </div>
+      </div>
+      <p class="demo__pista" id="demo-pista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Deslízala, es de ejemplo</p>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section class="closing">
-    <h2>¿Lo probamos en tu negocio?</h2>
-    <p class="muted">En menos de una semana puedes tener tu carta digital funcionando y tu primer mes de cuentas en orden.</p>
-    <div style="margin-top:4px"><a href="#planes" class="btn btn--primario">Elegir mi plan</a></div>
-    <p class="legal">El cobro variable (si tu plan lo incluye) se calcula solo sobre los pedidos que pasan y se marcan pagados dentro de la carta digital -- no sobre tus ventas en efectivo por fuera de la plataforma. El detalle por mesa de ContaClub organiza el cobro entre quienes comparten la cuenta -- no reemplaza la facturación electrónica ante la DIAN para negocios que estén obligados a expedirla.</p>
-  </section>
+<!-- ---------- Ventajas ---------- -->
+<section class="ventajas" id="ventajas">
+  <div class="ancho">
+    <h2 data-entra>Lo que hoy te quita tiempo, resuelto.</h2>
+    <div class="bento">
+      <article class="pieza pieza--mesa" data-entra>
+        <div class="pieza__dibujo mesa" aria-hidden="true">
+          <div class="mesa__tabla"><small>Total mesa</small><strong data-cuenta="74500">$74.500</strong></div>
+          <span class="silla s1"><b>$22.000</b></span><span class="silla s2"><b>$18.000</b></span><span class="silla s3"><b>$12.500</b></span><span class="silla s4"><b>$22.000</b></span>
+        </div>
+        <div class="pieza__texto"><h3>La mesa suma sola</h3><p>Cada quien pide desde su celular y paga lo suyo, o uno invita a todos. Tú cobras la mesa con un toque.</p></div>
+      </article>
 
-</div>
+      <article class="pieza pieza--pago" data-entra>
+        <div class="pieza__dibujo pago" aria-hidden="true">
+          <div class="pago__medios"><span>Nequi</span><span>Bancolombia</span><span>Bre-B</span><span>Efectivo</span></div>
+          <svg class="pago__rutas" viewBox="0 0 300 90" preserveAspectRatio="none"><path class="base" d="M38 0C38 50 150 30 150 90"/><path class="base" d="M112 0C112 45 150 40 150 90"/><path class="base" d="M188 0C188 45 150 40 150 90"/><path class="base" d="M262 0C262 50 150 30 150 90"/><path pathLength="1" d="M38 0C38 50 150 30 150 90"/><path pathLength="1" d="M112 0C112 45 150 40 150 90"/><path pathLength="1" d="M188 0C188 45 150 40 150 90"/><path pathLength="1" d="M262 0C262 50 150 30 150 90"/></svg>
+          <strong class="pago__tu">Tu cuenta</strong>
+        </div>
+        <div class="pieza__texto"><h3>La plata te llega directo</h3><p>El cliente paga a tu propia llave. Nosotros no tocamos tu dinero.</p></div>
+      </article>
 
-<script type="module" src="index.js?v=2"></script>
+      <article class="pieza pieza--stock" data-entra>
+        <div class="pieza__dibujo stock" aria-hidden="true">
+          <div class="stock__fila"><span>Torta de zanahoria</span><i style="--de:80%;--a:46%"></i></div>
+          <div class="stock__fila"><span>Limonada</span><i style="--de:95%;--a:68%"></i></div>
+          <div class="stock__fila agota"><span>Waffle</span><i style="--de:30%;--a:0%"></i><b>Agotado</b></div>
+        </div>
+        <div class="pieza__texto"><h3>Inventario al día</h3><p>Cada venta descuenta. Te avisa antes de que se acabe.</p></div>
+      </article>
+
+      <article class="pieza pieza--sellos" data-entra>
+        <div class="pieza__dibujo sellos" aria-hidden="true">
+          <div class="sellos__tarjeta"><div class="sellos__fila" id="sellos"></div><p>Décima compra: <strong>postre gratis</strong></p></div>
+        </div>
+        <div class="pieza__texto"><h3>Clientes que vuelven</h3><p>Suman sellos con su número de WhatsApp. El premio lo pones tú.</p></div>
+      </article>
+
+      <article class="pieza pieza--balance" data-entra>
+        <div class="pieza__texto"><h3>Sabes cuánto ganaste, no solo cuánto vendiste</h3><p>Las ventas de la carta entran solas. Tú registras los gastos, y los fijos, como el arriendo, se repiten cada mes.</p></div>
+        <div class="pieza__dibujo balance" aria-hidden="true">
+          <div class="balance__barra b1"><i></i><span>Ventas</span><b>$8,4 M</b></div>
+          <div class="balance__barra b2"><i></i><span>Gastos</span><b>$5,9 M</b></div>
+          <div class="balance__barra b3"><i></i><span>Te queda</span><b>$2,5 M</b></div>
+        </div>
+      </article>
+    </div>
+    <p class="nota-ejemplo">Cifras de ejemplo.</p>
+  </div>
+</section>
+
+<!-- ---------- Casos: se llena desde CASOS en landing.js y queda oculta mientras no haya ---------- -->
+<section class="casos" id="casos" hidden>
+  <div class="ancho"><h2>Negocios que ya la usan</h2><div class="casos__fila" id="casos-lista"></div></div>
+</section>
+
+<!-- ---------- Arranque ---------- -->
+<section class="arranque">
+  <div class="ancho">
+    <h2 data-entra>Funcionando en una semana.</h2>
+    <ol class="arranque__fila">
+      <li data-entra><h3>Monta tu carta</h3><p>Sube platos, precios y fotos. Crea tus mesas y salen los códigos QR.</p></li>
+      <li data-entra><h3>Pon los QR en las mesas</h3><p>Le explicas al equipo cómo recibir pedidos y entra el primero.</p></li>
+      <li data-entra><h3>Lleva tus cuentas</h3><p>Agregas gastos fijos e inventario, y miras cómo cierra el mes.</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ---------- Planes ---------- -->
+<section class="planes" id="planes">
+  <div class="ancho">
+    <h2 data-entra>Un plan para cada momento.</h2>
+    <div id="planes-lista"><p class="cargando">Cargando planes…</p></div>
+  </div>
+</section>
+
+<!-- ---------- Preguntas ---------- -->
+<section class="preguntas" id="preguntas">
+  <div class="ancho preguntas__fila">
+    <h2 data-entra>Preguntas de siempre.</h2>
+    <div data-entra>
+      <details><summary>¿Mis clientes tienen que descargar una app?</summary><p>No. Escanean el código con la cámara y la carta abre en el navegador.</p></details>
+      <details><summary>¿Cobran comisión por cada venta?</summary><p>En Básico y Pro pagas una mensualidad fija y nada por pedido. Premium se cobra según lo que vendes por la carta, con un mínimo mensual que ves en el plan.</p></details>
+      <details><summary>¿Qué plan incluye la carta con QR?</summary><p>Pro y Premium. Básico es para tomar pedidos desde el mostrador, fidelizar clientes y llevar tus cuentas.</p></details>
+      <details><summary>¿Sirve si algunos clientes prefieren la carta física?</summary><p>Sí. El mesero registra el pedido desde el panel y queda igual que uno hecho por QR.</p></details>
+      <details><summary>¿Reemplaza la factura electrónica?</summary><p>No. ContaClub organiza pedidos, cobros y cuentas. Si tu negocio está obligado a facturar ante la DIAN, debes seguir haciéndolo con tu proveedor.</p></details>
+      <details><summary>¿Puedo cancelar?</summary><p>Sí, cuando quieras.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="cierre">
+  <div class="ancho">
+    <svg class="cierre__iso" viewBox="0 0 64 64" aria-hidden="true"><path class="iso-c" pathLength="100" d="M54 20a10 10 0 0 0-10-10H20a10 10 0 0 0-10 10v24a10 10 0 0 0 10 10h24a10 10 0 0 0 10-10"/><rect class="iso-p" x="25" y="25" width="14" height="14" rx="4"/></svg>
+    <h2>Pon tu carta a trabajar.</h2>
+    <div class="hero__cta"><a class="btn btn--naranja" href="#planes">Elegir mi plan</a><a class="btn btn--linea" data-whatsapp hidden>Escribir por WhatsApp</a></div>
+  </div>
+</section>
+</main>
+
+<footer class="pie"><div class="ancho pie__fila">
+  <span>ContaClub, de <a href="https://elclubdelagente.com">El Club de la Gente</a></span>
+  <span><a href="login.html">Iniciar sesión</a><a href="#planes">Planes</a></span>
+</div></footer>
+
+<a class="wa" data-whatsapp hidden aria-label="Escribir por WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4.2A8 8 0 1 1 8.400 18.800zM9 9c0 3 3 6 6 6l1-1.800-2.200-1-1 .9c-1-.4-1.900-1.300-2.200-2.200l.9-1L10.600 7.800z"/></svg></a>
+
+<script src="platos.js?v=1"></script>
+<script src="landing.js?v=1"></script>
+<script type="module" src="index.js?v=3"></script>
 </body>
 </html>
