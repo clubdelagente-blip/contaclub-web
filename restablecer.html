@@ -1,28 +1,32 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nueva contraseña — ContaClub</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://elclubdelagente.com/styles.css?v=144">
-  <link rel="stylesheet" href="app.css?v=11">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Nueva contraseña — ContaClub</title>
+<link rel="icon" href="marca/icono-app.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@800&family=Host+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="empezar.css?v=1">
 </head>
 <body>
-  <div class="cc-wrap">
-    <a href="index.html" class="cc-brand" style="text-decoration:none">Conta<span>Club</span></a>
-    <div class="cc-card">
-      <h1>Crea tu nueva contraseña</h1>
-      <p class="cc-sub">Escribe la contraseña que vas a usar de ahora en adelante.</p>
-      <p class="cc-error" id="res-error" hidden></p>
+<div class="asis acceso">
+  <main class="hoja">
+    <header class="hoja__cab"><a class="logo" href="index.html" aria-label="ContaClub"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="iso-c" d="M54 20a10 10 0 0 0-10-10H20a10 10 0 0 0-10 10v24a10 10 0 0 0 10 10h24a10 10 0 0 0 10-10"/><rect class="iso-p" x="25" y="25" width="14" height="14" rx="4"/></svg><span>ContaClub</span></a></header>
+    <div class="hoja__cuerpo"><div class="paso">
+      <h1>Crea tu nueva contraseña</h1><p class="bajada">Es la que usarás de ahora en adelante.</p>
+      <p class="falla" id="res-error" role="alert" hidden></p>
       <form id="res-form">
-        <div class="cc-campo"><label>Nueva contraseña *</label><input id="res-pass" type="password" minlength="6" required></div>
-        <button type="submit" class="btn btn--primario" id="res-btn" style="width:100%;justify-content:center;margin-top:4px">Guardar contraseña</button>
+        <label class="campo"><span>Nueva contraseña</span><input id="res-pass" type="password" autocomplete="new-password" minlength="6" required></label>
+        <button type="submit" class="btn btn--naranja btn--ancho" id="res-btn">Guardar contraseña</button>
       </form>
-    </div>
-  </div>
-  <script type="module" src="restablecer.js"></script>
+    </div></div>
+  </main>
+  <section class="tarima" aria-hidden="true"><div class="tarima__luz"></div><div class="tel"><div class="tel__pantalla" data-estilo="vitrina"><i class="tel__isla"></i><div class="cab"><span class="cab__logo"></span><b></b></div><div class="lienzo"></div></div></div></section>
+</div>
+<script src="negocios.js?v=1"></script>
+<script src="acceso.js?v=1"></script>
+<script type="module" src="restablecer.js"></script>
 </body>
 </html>

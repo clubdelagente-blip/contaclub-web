@@ -1,21 +1,10 @@
 /* ============================================================
-   ContaClub — pantalla de pago, con dos modos según el plan:
+   ContaClub — pagar después de la primera vez: renovar el mes (planes con
+   mensualidad) o pagar la implementación opcional (Premium). El primer pago
+   vive en el asistente (empezar.html).
 
-   - Planes con mensualidad fija (Básico/Pro): el pago es OBLIGATORIO --
-     se cobra el primer mes, no hay link para omitirlo, y mientras no se
-     apruebe el comprobante la cuenta queda "contaclub_activo = false"
-     (ver registro.js/login.js/oauth-callback.js, que la crean así para
-     estos planes) y dashboard.js bloquea el panel completo con una
-     pantalla de "pendiente de activación".
-   - Planes sin mensualidad fija (Premium, 0% variable): la implementación
-     es OPCIONAL -- se puede entrar al dashboard sin pagarla (su cuenta
-     nace "contaclub_activo = true"), por eso acá sí se deja el link para
-     omitir.
-
-   En ambos casos, el comprobante sube a Storage y se guarda en la misma
-   columna (contaclub_implementacion_comprobante_url) -- el Admin lo revisa
-   y activa la cuenta (o marca "implementación pagada", para Premium)
-   manualmente desde su panel.
+   El comprobante va a la misma columna de siempre
+   (contaclub_implementacion_comprobante_url) y el Admin lo aprueba a mano.
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
 import { comprimirImagen } from 'https://elclubdelagente.com/imagen.js';
@@ -55,11 +44,12 @@ async function cargar() {
 
   if (!plan) {
     if (negocio.contaclub_activo) { location.href = "dashboard.html"; return; }
-    await mostrarPlanes();
+    location.replace("empezar.html#pago");
     return;
   }
 
   _obligatorio = plan.mensualidad != null;
+  if (!negocio.contaclub_activo && !pagadoHasta) { location.replace("empezar.html#pago"); return; }
   // Una cuenta activa solo paga acá si tiene mensualidad por renovar, o
   // (plan por %) una implementación opcional que todavía no ha pagado.
   const yaAlDia = _obligatorio ? negocio.contaclub_activo && !pagadoHasta : negocio.contaclub_implementacion_pagada;
@@ -76,42 +66,34 @@ async function cargar() {
   $("#pi-monto").textContent = COP(monto);
   if (pagadoHasta && _obligatorio) {
     $("#pi-titulo").textContent = "Renueva tu plan";
-    $("#pi-sub").textContent = `Plan ${plan.nombre} -- ${negocio.contaclub_activo ? "pagado hasta el" : "venció el"} ${fecha(pagadoHasta)}. Este pago suma un mes.`;
-    $("#pi-omitir-wrap").hidden = true;
-  } else if (_obligatorio) {
-    $("#pi-titulo").textContent = "Activa tu cuenta";
-    $("#pi-sub").textContent = `Primer pago del plan ${plan.nombre} -- así activamos tu cuenta.`;
+    $("#pi-sub").textContent = `Plan ${plan.nombre}, ${negocio.contaclub_activo ? "pagado hasta el" : "venció el"} ${fecha(pagadoHasta)}. Este pago suma un mes.`;
     $("#pi-omitir-wrap").hidden = true;
   } else {
-    $("#pi-titulo").textContent = "Último paso: la implementación";
-    $("#pi-sub").textContent = `Implementación del plan ${plan.nombre} -- se paga una sola vez.`;
+    $("#pi-titulo").textContent = "¿Lo configuramos por ti?";
+    $("#pi-sub").textContent = "Montamos tus productos, costos y fotos. Se paga una sola vez.";
     $("#pi-omitir-wrap").hidden = false;
   }
-  $("#pi-cambiar-wrap").hidden = !!negocio.contaclub_activo;
+  $("#pi-cambiar").hidden = !!negocio.contaclub_activo;
 
   if (config?.llave_qr_url) { $("#pi-qr").src = config.llave_qr_url; $("#pi-qr-wrap").hidden = false; }
   if (config?.llave_pago) { $("#pi-llave").textContent = config.llave_pago; $("#pi-llave-wrap").hidden = false; }
 
   if (negocio.contaclub_implementacion_comprobante_url && !pagadoHasta) {
-    $("#pi-btn").textContent = "Ya enviamos tu comprobante -- reenviar";
+    $("#pi-btn").textContent = "Enviar otro comprobante";
   }
 }
 cargar();
 
-/* ---------- Elegir plan (cuenta creada sin pasar por la landing) ---------- */
+/* ---------- Cambiar de plan al renovar ---------- */
 async function mostrarPlanes() {
   const { data: planes } = await supabase.from("contaclub_planes").select("*").eq("activo", true).order("orden");
   $("#pi-titulo").textContent = "Elige tu plan";
-  $("#pi-sub").textContent = "Con esto terminamos de configurar tu cuenta.";
+  $("#pi-sub").textContent = "Tus productos y tus cuentas se conservan.";
   $("#pi-pago").hidden = true;
   $("#pi-omitir-wrap").hidden = true;
   const cont = $("#pi-planes");
   cont.hidden = false;
-  cont.innerHTML = (planes || []).map(p => `
-    <button type="button" class="btn" data-plan="${esc(p.id)}" style="width:100%;justify-content:space-between;margin-bottom:10px">
-      <span>${esc(p.nombre)}</span>
-      <span>${p.mensualidad != null ? `${COP(p.mensualidad)}/mes` : `${nf.format(Number((p.porcentaje_volumen * 100).toFixed(2)))}% de tus ventas${p.minimo_mensual ? `, mínimo ${COP(p.minimo_mensual)}/mes` : " por la carta"}`}</span>
-    </button>`).join("") + `<div class="cc-switch"><a href="index.html">Comparar planes</a></div>`;
+  cont.innerHTML = (planes || []).map(p => `<button type="button" class="plan" data-plan="${esc(p.id)}"><b>${esc(p.nombre)}</b><strong>${p.mensualidad != null ? `${COP(p.mensualidad)} al mes` : `${nf.format(Number((p.porcentaje_volumen * 100).toFixed(2)))}% de tus ventas`}</strong>${p.minimo_mensual ? `<small>Mínimo ${COP(p.minimo_mensual)} al mes</small>` : ""}</button>`).join("");
   cont.querySelectorAll("[data-plan]").forEach(b => b.addEventListener("click", async () => {
     b.disabled = true;
     const { data, error } = await supabase.from("aliados").update({ contaclub_plan_id: b.dataset.plan }).eq("id", _negocio.id).select("contaclub_plan_id").maybeSingle();
@@ -128,6 +110,10 @@ $("#pi-cambiar")?.addEventListener("click", mostrarPlanes);
 
 $("#pi-comprobante")?.addEventListener("change", () => {
   _file = $("#pi-comprobante").files?.[0] || null;
+  $("#pi-archivo").textContent = _file ? _file.name : "Sube el comprobante";
+});
+$("#pi-copiar")?.addEventListener("click", async (e) => {
+  try { await navigator.clipboard.writeText($("#pi-llave").textContent); e.target.textContent = "Copiada"; } catch { /* queda a la vista para copiarla a mano */ }
 });
 
 $("#pi-btn")?.addEventListener("click", async () => {
@@ -165,8 +151,8 @@ $("#pi-btn")?.addEventListener("click", async () => {
     return;
   }
   if (_obligatorio) {
-    $("#pi-exito-texto").textContent = "Recibimos tu comprobante. Estamos revisándolo -- en cuanto lo aprobemos, tu cuenta queda activa y te avisamos.";
-    $("#pi-exito-btn").hidden = true;
+    $("#pi-exito-texto").textContent = "Apenas lo aprobemos, tu plan queda al día.";
+    $("#pi-exito-btn").hidden = !_negocio.contaclub_activo;
   }
   $("#pi-wrap").hidden = true;
   $("#pi-exito").hidden = false;

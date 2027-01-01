@@ -103,5 +103,5 @@ $("#registro-form")?.addEventListener("submit", async (e) => {
     return;
   }
   try { localStorage.removeItem("contaclub_plan_id"); } catch {}
-  location.href = "foto-perfil.html";
+  location.href = "empezar.html";
 });

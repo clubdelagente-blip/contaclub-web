@@ -1,41 +1,41 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Crear cuenta — ContaClub</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://elclubdelagente.com/styles.css?v=144">
-  <link rel="stylesheet" href="app.css?v=11">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Crear cuenta — ContaClub</title>
+<link rel="icon" href="marca/icono-app.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@800&family=Host+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="empezar.css?v=1">
 </head>
 <body>
-  <div class="cc-wrap">
-    <a href="index.html" class="cc-brand" style="text-decoration:none">Conta<span>Club</span></a>
-    <div class="cc-card">
+<div class="asis acceso">
+  <main class="hoja">
+    <header class="hoja__cab"><a class="logo" href="index.html" aria-label="ContaClub"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="iso-c" d="M54 20a10 10 0 0 0-10-10H20a10 10 0 0 0-10 10v24a10 10 0 0 0 10 10h24a10 10 0 0 0 10-10"/><rect class="iso-p" x="25" y="25" width="14" height="14" rx="4"/></svg><span>ContaClub</span></a></header>
+    <div class="hoja__cuerpo"><div class="paso">
       <div id="registro-wrap">
-        <h1>Crea tu cuenta</h1>
-        <p class="cc-sub">Sin pasar por ninguna membresía -- tu carta digital y tu contabilidad, listas en minutos.</p>
-        <p class="cc-error" id="reg-error" hidden></p>
-        <form id="registro-form">
-          <div class="cc-campo"><label>Nombre del negocio *</label><input id="reg-nombre" type="text" placeholder="Ej: Pizzería Luna" required></div>
-          <div class="cc-campo"><label>WhatsApp</label><input id="reg-whatsapp" type="tel" placeholder="300 000 0000"></div>
-          <div class="cc-campo"><label>Correo *</label><input id="reg-email" type="email" required></div>
-          <div class="cc-campo"><label>Contraseña *</label><input id="reg-pass" type="password" minlength="6" required></div>
-          <button type="submit" class="btn btn--primario" id="reg-btn" style="width:100%;justify-content:center;margin-top:4px">Crear mi cuenta</button>
-        </form>
-        <div class="cc-divider">o</div>
-        <div id="google-btn-wrap"></div>
-        <div class="cc-switch">¿Ya tienes cuenta? <a href="login.html">Inicia sesión</a></div>
+      <h1>Crea tu cuenta</h1><p class="bajada">Después te guiamos paso a paso hasta tener tu carta lista.</p>
+      <p class="falla" id="reg-error" role="alert" hidden></p>
+      <div id="google-btn-wrap"></div>
+      <p class="o">o con tu correo</p>
+      <form id="registro-form">
+        <label class="campo"><span>Nombre del negocio</span><input id="reg-nombre" type="text" autocomplete="organization" maxlength="60" required></label>
+        <label class="campo"><span>WhatsApp</span><input id="reg-whatsapp" type="tel" autocomplete="tel" placeholder="300 123 4567"></label>
+        <label class="campo"><span>Correo</span><input id="reg-email" type="email" autocomplete="email" required></label>
+        <label class="campo"><span>Contraseña</span><input id="reg-pass" type="password" autocomplete="new-password" minlength="6" placeholder="Mínimo 6 caracteres" required></label>
+        <button type="submit" class="btn btn--naranja btn--ancho" id="reg-btn">Crear mi cuenta</button>
+      </form>
+      <p class="otra">¿Ya tienes cuenta? <a href="login.html">Inicia sesión</a></p>
       </div>
-      <div class="cc-exito" id="reg-exito" hidden>
-        <div class="cc-exito__check">✓</div>
-        <h1 style="text-align:center">Revisa tu correo</h1>
-        <p>Te mandamos un link para confirmar tu cuenta. Apenas lo confirmes, inicia sesión y terminamos de configurar tu negocio.</p>
-      </div>
-    </div>
-  </div>
-  <script type="module" src="registro.js?v=2"></script>
+      <div id="reg-exito" hidden><h1>Revisa tu correo</h1><p class="bajada">Te enviamos un enlace para confirmar tu cuenta. Ábrelo, inicia sesión y seguimos con tu negocio.</p><a class="btn btn--naranja" href="login.html">Ya confirmé, iniciar sesión</a></div>
+    </div></div>
+  </main>
+  <section class="tarima" aria-hidden="true"><div class="tarima__luz"></div><div class="tel"><div class="tel__pantalla" data-estilo="vitrina"><i class="tel__isla"></i><div class="cab"><span class="cab__logo"></span><b></b></div><div class="lienzo"></div></div></div></section>
+</div>
+<script src="negocios.js?v=1"></script>
+<script src="acceso.js?v=1"></script>
+<script type="module" src="registro.js?v=3"></script>
 </body>
 </html>

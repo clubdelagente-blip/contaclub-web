@@ -2,22 +2,25 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mi Contabilidad — ContaClub</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Mi negocio — ContaClub</title>
+  <link rel="icon" href="marca/icono-app.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#0B3D2E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@800&family=Host+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://elclubdelagente.com/styles.css?v=144">
   <link rel="stylesheet" href="https://elclubdelagente.com/estilos.css?v=23">
-  <link rel="stylesheet" href="https://elclubdelagente.com/dashboard.css?v=57">
+  <link rel="stylesheet" href="https://elclubdelagente.com/dashboard.css?v=62">
   <link rel="stylesheet" href="app.css?v=12">
+  <link rel="stylesheet" href="panel.css?v=1">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
-  <!-- Estas clases NO viven en ningún .css externo -- van en un <style>
+  <!-- Estas clases NO viven en ningún .css externo: van en un <style>
        metido directo dentro de Perfil.html (ver ahí mismo, cerca del
        final). Son las del modal genérico (#modal-tienda) y de TODOS los
        campos de formulario (.cfg-campo/.cfg-label/.cfg-input) que usa Mi
-       Contabilidad -- sin esto, el popup de "¿Qué tipo de negocio
+       Contabilidad: sin esto, el popup de "¿Qué tipo de negocio
        tienes?" se abre sin fijarse en pantalla (sin position:fixed) y
        queda invisible pero bloqueando el scroll, y los inputs se ven sin
        estilo. Copiado tal cual, sin las partes exclusivas de ClubCard. -->
@@ -38,34 +41,28 @@
       position: absolute; top: 14px; right: 16px;
       background: none; border: none; font-size: 24px; color: #999; cursor: pointer; line-height: 1;
     }
-    .activar-modal__title { font-family: 'Anton', sans-serif; font-size: 24px; font-weight: 700; color: #021B1A; margin: 0 0 8px; }
+    .activar-modal__title { font-family: var(--display); font-size: 24px; font-weight: 700; color: #021B1A; margin: 0 0 8px; }
     .activar-modal__sub { font-size: 14px; color: #666; line-height: 1.5; margin: 0 0 16px; }
     #modal-tienda-box { color: #021B1A; }
     .cfg-campo { margin-bottom: 14px; }
     .cfg-label { display: block; font-size: 12px; font-weight: 600; color: #555; margin-bottom: 6px; }
     .cfg-input {
       width: 100%; padding: 10px 12px; border: 1px solid #ebebeb; border-radius: 10px;
-      font-family: 'Inter', sans-serif; font-size: 16px; background: #fff; color: #021B1A;
+      font-family: var(--cuerpo); font-size: 16px; background: #fff; color: #021B1A;
       box-sizing: border-box;
     }
     textarea.cfg-input { resize: vertical; }
-    @media (prefers-color-scheme: dark) {
-      .activar-modal { background: #1c1c1e; }
-      .activar-modal__title { color: #f9fafb; }
-      .activar-modal__sub { color: #9ca3af; }
-      .activar-modal__close { color: #6b7280; }
-    }
     /* <summary> es un elemento nativo "interactivo" (abre/cierra su
-       <details>) -- en algunos navegadores/sistemas con modo de colores
+       <details>): en algunos navegadores/sistemas con modo de colores
        forzados o alto contraste, el navegador le pone SU PROPIO color por
        encima de cualquier CSS normal, inline incluido. Esto lo fuerza. */
     summary { color: var(--tinta) !important; forced-color-adjust: none; }
   </style>
 </head>
-<body>
+<body class="cc-panel">
   <div class="cc-app">
     <!-- Barra lateral: el nav real sigue siendo #contasub-nav con botones
-         data-contasub -- dashboard.js ya sabe mostrar/ocultar #contasub-
+         data-contasub: dashboard.js ya sabe mostrar/ocultar #contasub-
          balance/pedido/gasto con eso (ver cargarContabilidadNegocio), acá
          solo cambia dónde vive y cómo se ve. -->
     <aside class="cc-sidebar">
@@ -76,65 +73,44 @@
         <span class="cc-sidebar__nombre" id="contaclub-negocio-nombre">Cargando…</span>
       </div>
 
-      <div class="cc-sidebar__label">Mi Contabilidad</div>
-      <nav class="cc-sidebar__nav" id="contasub-nav">
-        <button class="cc-nav-item is-on" data-contasub="balance" type="button">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="4" height="9"/><rect x="10" y="7" width="4" height="14"/><rect x="17" y="3" width="4" height="18"/></svg>
-          Balance
-        </button>
-        <button class="cc-nav-item" data-contasub="pedido" type="button">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-          Pedidos
-        </button>
-        <button class="cc-nav-item" data-contasub="fidelizacion" type="button">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          Fidelización
-        </button>
-        <button class="cc-nav-item" data-contasub="carta" type="button">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.2-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16c3.3 0 6-2.7 6-6 0-4.4-4.5-8-10-8z"/></svg>
-          Carta
-        </button>
-        <button class="cc-nav-item" data-contasub="gasto" type="button">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg>
-          Nuevo gasto
-        </button>
-        <button class="cc-nav-item" data-contasub="costos" type="button">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-          Costos
-        </button>
-        <button class="cc-nav-item" data-contasub="metricas" type="button">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-          Métricas
-        </button>
+      <!-- Una sola navegación: barra lateral en el computador y barra de abajo
+           en el celular, donde lo marcado con es-mas queda dentro de "Más". -->
+      <nav class="cc-sidebar__nav" id="contasub-nav" aria-label="Secciones">
+        <button class="cc-nav-item is-on" data-contasub="inicio" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Inicio</span></button>
+        <button class="cc-nav-item" data-contasub="pedido" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Pedidos</span></button>
+        <button class="cc-nav-item" data-contasub="carta" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10 6.5h4M9.5 11h5v4h-5z"/></svg><span>Carta</span></button>
+        <button class="cc-nav-item" data-contasub="balance" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></svg><span>Cuentas</span></button>
+        <button class="cc-nav-item es-mas" data-contasub="fidelizacion" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6 .8-4.4 4.2 1.1 6L12 16.7l-5.4 2.9 1.1-6L3.3 9.400l6-.8z"/></svg><span>Clientes</span></button>
+        <button class="cc-nav-item es-mas" data-contasub="costos" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M16.500 6.500H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7"/></svg><span>Costos</span></button>
+        <button class="cc-nav-item es-mas" data-contasub="metricas" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Visitas</span></button>
+        <button type="button" class="cc-nav-item es-mas" id="contaclub-salir"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Salir</span></button>
+        <button type="button" class="cc-nav-item" id="nav-mas" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.200"/><circle cx="12" cy="12" r="1.200"/><circle cx="19" cy="12" r="1.200"/></svg><span>Más</span></button>
       </nav>
-
       <div class="cc-sidebar__spacer"></div>
-      <nav class="cc-sidebar__nav cc-sidebar__nav--foot">
-        <button type="button" class="cc-nav-item" id="contaclub-salir">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
-          Salir
-        </button>
-      </nav>
+      <span class="logo-pie"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M54 20a10 10 0 0 0-10-10H20a10 10 0 0 0-10 10v24a10 10 0 0 0 10 10h24a10 10 0 0 0 10-10" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/><rect x="25" y="25" width="14" height="14" rx="4" fill="#FF6A3D"/></svg>ContaClub</span>
     </aside>
 
     <main class="cc-main">
       <div class="cc-topbar">
         <div>
-          <h1 class="cc-topbar__title">Mi Contabilidad</h1>
-          <p class="cc-topbar__sub">Cómo le está yendo a tu negocio</p>
+          <h1 class="cc-topbar__title" id="panel-titulo">Inicio</h1>
+          <p class="cc-topbar__sub" id="panel-sub"></p>
         </div>
       </div>
 
       <!-- Copia exacta de #negtab-contabilidad de Perfil.html (El Club de la
-           Gente) -- mismos ids, porque dashboard.js (cargado cruzado) los
+           Gente): mismos ids, porque dashboard.js (cargado cruzado) los
            referencia tal cual. iniciarContaClubDashboard() en dashboard.js
            reconoce esta página por el id "contaclub-root" y llama directo a
            cargarContabilidadNegocio(), sin el bootstrap del dashboard de
            miembro del Club. -->
       <div id="contaclub-root">
 
-        <!-- ---------- BALANCE ---------- -->
-    <div id="contasub-balance">
+        <div id="contasub-inicio"><div class="ini-espera"><span class="brand-loader"><img src="marca/icono-app.svg" alt="Cargando"></span></div></div>
+
+        <!-- ---------- CUENTAS ---------- -->
+    <div id="contasub-balance" style="display:none">
+      <button class="btn btn--primario" id="conta-gasto-add" type="button" style="margin-bottom:18px">Anotar un gasto</button>
       <div class="seg-opts" style="margin-bottom:14px" id="conta-periodo-filtro">
         <button class="seg-opt" data-periodo="dia" type="button" style="padding:7px 14px;font-size:12.5px">Día</button>
         <button class="seg-opt" data-periodo="semana" type="button" style="padding:7px 14px;font-size:12.5px">Semana</button>
@@ -164,18 +140,20 @@
         <div class="stat">
           <div class="stat__top"><span class="stat__ic"><i data-lucide="scale"></i></span></div>
           <div class="stat__num stat__num--conta" id="conta-stat-balance">—</div>
-          <div class="stat__lbl">Utilidad neta</div>
+          <div class="stat__lbl">Te quedó</div>
         </div>
         <div class="stat">
           <div class="stat__top"><span class="stat__ic"><i data-lucide="trending-up"></i></span></div>
           <div class="stat__num stat__num--conta" id="conta-stat-rentabilidad">—</div>
-          <div class="stat__lbl">Margen neto</div>
+          <div class="stat__lbl">De cada $100, te quedan</div>
         </div>
       </div>
 
+      <div class="claves" id="conta-claves"></div>
+
       <div class="card" id="conta-utilidad-wrap" style="margin-bottom:20px">
         <div class="card__head" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
-          <span class="card__title">Cómo se calculó tu utilidad</span>
+          <span class="card__title">De lo que vendiste, esto te quedó</span>
           <div id="conta-margen-gauge" style="margin-left:auto"></div>
         </div>
         <div id="conta-utilidad-desglose"></div>
@@ -206,7 +184,7 @@
         <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
           <table class="tabla" style="min-width:560px">
             <thead><tr><th>Proveedor / Descripción</th><th>Categoría</th><th>Fecha</th><th>Monto</th><th></th></tr></thead>
-            <tbody id="conta-gastos-body"><tr><td colspan="5" style="text-align:center;padding:16px"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></td></tr></tbody>
+            <tbody id="conta-gastos-body"><tr><td colspan="5" style="text-align:center;padding:16px"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></td></tr></tbody>
           </table>
         </div>
       </div>
@@ -227,7 +205,7 @@
         <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
           <table class="tabla" style="min-width:560px">
             <thead><tr><th>Descripción</th><th>Categoría</th><th>Fecha</th><th>Monto</th><th></th></tr></thead>
-            <tbody id="conta-ingresos-body"><tr><td colspan="5" style="text-align:center;padding:16px"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></td></tr></tbody>
+            <tbody id="conta-ingresos-body"><tr><td colspan="5" style="text-align:center;padding:16px"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></td></tr></tbody>
           </table>
         </div>
       </div>
@@ -235,15 +213,15 @@
 
     <!-- ---------- PEDIDOS ---------- -->
     <div id="contasub-pedido" style="display:none">
-      <button class="btn btn--primario" id="conta-nuevo-pedido-btn" type="button" style="margin-bottom:20px;width:100%;justify-content:center">🧾 Nuevo pedido</button>
+      <button class="btn btn--primario" id="conta-nuevo-pedido-btn" type="button" style="margin-bottom:20px;width:100%;justify-content:center">Nuevo pedido</button>
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-        <span style="font-size:17px">🔊</span>
+        <span style="font-size:14px;font-weight:600">Sonido de pedidos</span>
         <input type="range" id="conta-pedido-volumen" min="0" max="100" step="5" style="flex:1;min-width:100px" aria-label="Volumen del aviso de pedido nuevo">
-        <button type="button" id="conta-pedido-volumen-probar" class="btn" style="padding:6px 12px;font-size:12.5px">🔈 Probar</button>
+        <button type="button" id="conta-pedido-volumen-probar" class="btn" style="padding:6px 12px;font-size:12.5px">Probar</button>
       </div>
       <div class="card" style="margin-bottom:12px;padding-bottom:12px">
         <div class="card__head"><span class="card__title">Pedidos</span></div>
-        <div id="conta-carta-pedidos-list" style="padding:4px 0"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></div>
+        <div id="conta-carta-pedidos-list" style="padding:4px 0"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></div>
       </div>
     </div>
 
@@ -254,10 +232,10 @@
     <div id="contasub-fidelizacion" style="display:none">
       <div class="card">
         <div class="card__head"><span class="card__title">Tarjeta de sellos</span></div>
-        <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">Premia a quien vuelve a pedir -- sin una app ni una tarjeta física, todo por WhatsApp.</p>
+        <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">Premia a quien vuelve a pedir: sin una app ni una tarjeta física, todo por WhatsApp.</p>
         <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;color:var(--tinta-70);margin-bottom:14px">
           <input id="conta-carta-sellos-activo" type="checkbox" style="width:16px;height:16px;accent-color:#095544">
-          🎟️ Tarjeta de sellos para quien pide por la carta
+          Tarjeta de sellos para quien pide por la carta
         </label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div class="cfg-campo" style="margin-bottom:10px"><label class="cfg-label">Pedidos necesarios</label><input class="cfg-input" id="conta-carta-sellos-meta" type="number" min="1" value="10"></div>
@@ -311,20 +289,29 @@
           </div>
         </div>
 
-        <button type="button" class="cc-hub-fila" data-carta-ir="apariencia">
-          <span class="cc-acc__ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.2-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16c3.3 0 6-2.7 6-6 0-4.4-4.5-8-10-8z"/></svg></span>
+        <button type="button" class="cc-hub-fila" data-carta-ir="catalogo">
+          <span class="cc-acc__ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
           <span class="cc-acc__text">
-            <span class="cc-acc__title">Apariencia</span>
-            <span class="cc-acc__desc">Colores, logo, portada, Instagram y orden de categorías</span>
+            <span class="cc-acc__title"><span data-voz="cosas">Productos</span></span>
+            <span class="cc-acc__desc">Nombre, precio, foto, adiciones y tallas</span>
           </span>
           <svg class="cc-acc__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
 
-        <button type="button" class="cc-hub-fila" data-carta-ir="catalogo">
-          <span class="cc-acc__ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
+        <button type="button" class="cc-hub-fila" data-carta-ir="apariencia">
+          <span class="cc-acc__ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.2-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16c3.3 0 6-2.7 6-6 0-4.4-4.5-8-10-8z"/></svg></span>
           <span class="cc-acc__text">
-            <span class="cc-acc__title">Catálogo</span>
-            <span class="cc-acc__desc">Productos de tu carta y sus toppings/modificadores</span>
+            <span class="cc-acc__title">Diseño</span>
+            <span class="cc-acc__desc">Estilo, colores, logo y portada</span>
+          </span>
+          <svg class="cc-acc__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+
+        <button type="button" class="cc-hub-fila" data-carta-ir="cobros">
+          <span class="cc-acc__ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.500h18M7 15h4"/></svg></span>
+          <span class="cc-acc__text">
+            <span class="cc-acc__title">Cobros y domicilios</span>
+            <span class="cc-acc__desc">Tu llave, tu QR de pago y el valor del domicilio</span>
           </span>
           <svg class="cc-acc__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
@@ -342,7 +329,7 @@
           <span class="cc-acc__ic"><i data-lucide="megaphone" style="width:18px;height:18px"></i></span>
           <span class="cc-acc__text">
             <span class="cc-acc__title">Promociones y avisos</span>
-            <span class="cc-acc__desc">Avisos destacados y domicilio</span>
+            <span class="cc-acc__desc">Anuncios arriba de tu carta</span>
           </span>
           <svg class="cc-acc__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
@@ -359,14 +346,14 @@
 
       <div id="carta-seccion-apariencia" class="carta-seccion" style="display:none">
         <button type="button" class="cc-seccion__volver" data-carta-volver><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> Carta</button>
-        <h3 class="cc-seccion__titulo">Apariencia</h3>
+        <h3 class="cc-seccion__titulo">Diseño</h3>
         <div class="card">
           <div style="margin-bottom:18px">
             <label class="cfg-label" style="margin-bottom:8px;display:block;text-align:center">Vista previa en vivo</label>
             <div style="max-width:300px;margin:0 auto;border:8px solid #021B1A;border-radius:28px;overflow:hidden;box-shadow:0 10px 30px -10px rgba(0,0,0,.35)">
               <iframe id="conta-carta-preview" style="width:100%;height:520px;border:none;display:block" title="Vista previa de tu carta" loading="lazy"></iframe>
             </div>
-            <p style="font-size:11.5px;color:var(--tinta-45);text-align:center;margin-top:8px">Se actualiza al momento mientras cambias los colores -- nada se publica hasta que le des a "Guardar personalización".</p>
+            <p style="font-size:11.5px;color:var(--tinta-45);text-align:center;margin-top:8px">Se actualiza al momento mientras cambias los colores: nada se publica hasta que le des a "Guardar personalización".</p>
           </div>
           <fieldset class="estilos-carta" id="conta-carta-estilos" hidden>
             <legend class="cfg-label">¿Cómo quieres mostrar tus productos?</legend>
@@ -376,29 +363,8 @@
               <label class="estilo-op"><input type="radio" name="carta-estilo" value="vitrina"><svg viewBox="0 0 60 84" aria-hidden="true"><rect class="f" x="5" y="6" width="23" height="26" rx="4"/><rect class="f" x="32" y="6" width="23" height="26" rx="4"/><rect class="f" x="5" y="45" width="23" height="26" rx="4"/><rect class="f" x="32" y="45" width="23" height="26" rx="4"/><path class="t" d="M6 37h14M33 37h14M6 76h14M33 76h14"/></svg><b>Vitrina</b><span>Dos columnas con foto</span></label>
               <label class="estilo-op"><input type="radio" name="carta-estilo" value="lista"><svg viewBox="0 0 60 84" aria-hidden="true"><rect class="f" x="38" y="7" width="17" height="17" rx="4"/><rect class="f" x="38" y="33" width="17" height="17" rx="4"/><rect class="f" x="38" y="59" width="17" height="17" rx="4"/><path class="t" d="M6 12h24M6 19h14M6 38h24M6 45h14M6 64h24M6 71h14"/></svg><b>Lista</b><span>Foto pequeña y precio</span></label>
             </div>
-            <p>Mírala en la vista previa de arriba. Puedes cambiarla cuando quieras, tus productos no se tocan.</p>
+            <p>Mírala en la vista previa. Puedes cambiarla cuando quieras, tus productos no se tocan.</p>
           </fieldset>
-          <div class="cfg-campo">
-            <label class="cfg-label">Mensaje de bienvenida <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label>
-            <textarea class="cfg-input" id="conta-carta-bienvenida-mensaje" rows="2" placeholder='Ej: "¡Bienvenido! Elige una de las dos opciones para continuar"'></textarea>
-            <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:4px">Se ve en la pantalla de bienvenida, la primera vez que alguien abre tu carta en su celular.</span>
-          </div>
-          <div class="cfg-campo">
-            <label class="cfg-label">Llave de pago para la carta (Nequi, Bre-B...)</label>
-            <input class="cfg-input" id="conta-carta-llave" type="text" placeholder="Ej: 300 123 4567">
-          </div>
-          <div class="cfg-campo">
-            <label class="cfg-label">Foto de tu QR de pago (Nequi, Daviplata...) <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label>
-            <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-              <img id="conta-carta-llave-qr-preview" src="" alt="" style="width:72px;height:72px;object-fit:contain;border-radius:10px;border:1px solid var(--linea);background:#fff;display:none">
-              <div style="flex:1;min-width:180px">
-                <input type="file" id="conta-carta-llave-qr" accept="image/*">
-                <input type="hidden" id="conta-carta-llave-qr-url">
-                <a id="conta-carta-llave-qr-descargar" class="btn btn--secundario" href="" download="qr-de-pago.png" style="display:none;margin-top:8px">Descargar QR</a>
-                <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:4px">Si lo subes, tus clientes lo ven al elegir "Transferencia" y lo escanean directo desde su app del banco, en vez de copiar la llave a mano.</span>
-              </div>
-            </div>
-          </div>
           <div class="cfg-campo">
             <label class="cfg-label">Logo de tu negocio <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label>
             <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
@@ -411,21 +377,27 @@
             </div>
           </div>
           <div class="cfg-campo">
-            <label class="cfg-label">Instagram <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label>
-            <input class="cfg-input" id="conta-carta-instagram" type="text" placeholder="@tunegocio o tunegocio">
-            <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:4px">Aparece como un botón "Síguenos" en tu carta.</span>
-          </div>
-          <div class="cfg-campo">
             <label class="cfg-label">Color de acento</label>
             <div style="display:flex;gap:8px;align-items:center">
               <input type="color" id="conta-carta-color" value="#095544" style="width:60px;height:38px;padding:2px;border:1px solid var(--linea-fuerte);border-radius:8px">
               <input type="text" id="conta-carta-color-hex" placeholder="#095544" style="width:92px;padding:9px 8px;border:1px solid var(--linea-fuerte);border-radius:6px;font-size:12px">
             </div>
           </div>
+          <details class="mas-ajustes"><summary>Más ajustes</summary><div>
           <div class="cfg-campo">
             <label class="cfg-label">Imagen de portada (opcional)</label>
             <input type="file" id="conta-carta-portada" accept="image/*">
             <input type="hidden" id="conta-carta-portada-url">
+          </div>
+          <div class="cfg-campo">
+            <label class="cfg-label">Instagram <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label>
+            <input class="cfg-input" id="conta-carta-instagram" type="text" placeholder="@tunegocio o tunegocio">
+            <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:4px">Aparece como un botón "Síguenos" en tu carta.</span>
+          </div>
+          <div class="cfg-campo">
+            <label class="cfg-label">Mensaje de bienvenida <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label>
+            <textarea class="cfg-input" id="conta-carta-bienvenida-mensaje" rows="2" placeholder='Ej: "¡Bienvenido! Elige una de las dos opciones para continuar"'></textarea>
+            <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:4px">Se ve en la pantalla de bienvenida, la primera vez que alguien abre tu carta en su celular.</span>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div class="cfg-campo"><label class="cfg-label">Fondo de los productos</label>
@@ -452,7 +424,7 @@
           <div style="background:rgba(9,85,68,.08);border:1px solid rgba(9,85,68,.3);border-radius:10px;padding:12px 14px;margin-bottom:14px">
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;color:var(--tinta-70)">
               <input id="conta-carta-precio-desde" type="checkbox" style="width:16px;height:16px;accent-color:#095544">
-              🏷️ Mostrar precios como "Desde $..." y el botón "Elegir" siempre, incluso en productos sin toppings
+              Mostrar precios como "Desde $..." y el botón "Elegir" siempre, incluso en productos sin toppings
             </label>
           </div>
 
@@ -462,25 +434,62 @@
             <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:4px">Solo aparecen las categorías que ya usaste en "Catálogo".</span>
           </div>
 
+          </div></details>
           <button class="btn btn--primario" id="conta-carta-personalizar-guardar" type="button">Guardar personalización</button>
         </div>
       </div>
 
       <div id="carta-seccion-catalogo" class="carta-seccion" style="display:none">
         <button type="button" class="cc-seccion__volver" data-carta-volver><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> Carta</button>
-        <h3 class="cc-seccion__titulo">Catálogo</h3>
+        <h3 class="cc-seccion__titulo" data-voz="cosas">Productos</h3>
         <div class="card" style="margin-bottom:12px">
           <div class="card__head"><span class="card__title">Productos de mi carta</span></div>
           <p id="conta-carta-tipo-hint" hidden style="font-size:12.5px;color:var(--tinta-60);background:var(--crema-2);border-radius:8px;padding:10px 12px;margin-bottom:14px"></p>
           <button class="btn btn--primario" id="conta-carta-producto-add" type="button" style="margin-bottom:14px">+ Agregar producto</button>
-          <div id="conta-carta-productos-list"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></div>
+          <div id="conta-carta-productos-list"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></div>
         </div>
         <div class="card">
           <div class="card__head"><span class="card__title">Toppings y modificadores</span></div>
           <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">Arma grupos como "Salsas" o "Tamaño" una sola vez y pégalos a los productos que los necesiten desde su formulario.</p>
           <button class="btn btn--primario" id="conta-mod-grupo-add" type="button" style="margin-bottom:14px">+ Nuevo grupo</button>
-          <div id="conta-mod-grupos-list"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></div>
+          <div id="conta-mod-grupos-list"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></div>
         </div>
+      </div>
+
+      <div id="carta-seccion-cobros" class="carta-seccion" style="display:none">
+        <button type="button" class="cc-seccion__volver" data-carta-volver><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> Carta</button>
+        <h3 class="cc-seccion__titulo">Cobros y domicilios</h3>
+        <div class="card" style="margin-bottom:16px">
+          <div class="cfg-campo">
+            <label class="cfg-label">Llave de pago para la carta (Nequi, Bre-B...)</label>
+            <input class="cfg-input" id="conta-carta-llave" type="text" placeholder="Ej: 300 123 4567">
+          </div>
+          <div class="cfg-campo">
+            <label class="cfg-label">Foto de tu QR de pago (Nequi, Daviplata...) <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label>
+            <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+              <img id="conta-carta-llave-qr-preview" src="" alt="" style="width:72px;height:72px;object-fit:contain;border-radius:10px;border:1px solid var(--linea);background:#fff;display:none">
+              <div style="flex:1;min-width:180px">
+                <input type="file" id="conta-carta-llave-qr" accept="image/*">
+                <input type="hidden" id="conta-carta-llave-qr-url">
+                <a id="conta-carta-llave-qr-descargar" class="btn btn--secundario" href="" download="qr-de-pago.png" style="display:none;margin-top:8px">Descargar QR</a>
+                <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:4px">Si lo subes, tus clientes lo ven al elegir "Transferencia" y lo escanean directo desde su app del banco, en vez de copiar la llave a mano.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="background:rgba(9,85,68,.08);border:1px solid rgba(9,85,68,.3);border-radius:10px;padding:12px 14px">
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;color:var(--tinta-70);margin-bottom:10px">
+            <input id="conta-carta-domicilio-activo" type="checkbox" style="width:16px;height:16px;accent-color:#095544">
+            Ofrecer domicilio en la carta
+          </label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="cfg-campo" style="margin-bottom:10px"><label class="cfg-label">Valor del domicilio</label><input class="cfg-input" id="conta-carta-domicilio-valor" type="text" inputmode="numeric" placeholder="Ej: 5.000"></div>
+            <div class="cfg-campo" style="margin-bottom:10px"><label class="cfg-label">Pedido mínimo <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label><input class="cfg-input" id="conta-carta-domicilio-minimo" type="text" inputmode="numeric" placeholder="Ej: 20.000"></div>
+          </div>
+          <div class="cfg-campo" style="margin-bottom:0"><label class="cfg-label">Tiempo estimado <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label><input class="cfg-input" id="conta-carta-domicilio-tiempo" type="text" placeholder="Ej: 30-45 min"></div>
+        </div>
+
+        <button class="btn btn--primario" data-carta-guardar type="button" style="margin-top:16px">Guardar cambios</button>
       </div>
 
       <div id="carta-seccion-mesas" class="carta-seccion" style="display:none">
@@ -488,9 +497,9 @@
         <h3 class="cc-seccion__titulo">Mesas</h3>
         <div class="card" id="conta-mesas-seccion">
           <div class="card__head"><span class="card__title">Mesas (pedidos compartidos)</span></div>
-          <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">Crea una mesa y pega su QR en ella -- todos los que lo escaneen arman su propio pedido, pero te llegan agrupados como uno solo en "Pedidos". Nadie paga individual: cobras la mesa completa cuando termina.</p>
+          <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">Crea una mesa y pega su QR en ella: todos los que lo escaneen arman su propio pedido, pero te llegan agrupados como uno solo en "Pedidos". Nadie paga individual: cobras la mesa completa cuando termina.</p>
           <button class="btn btn--primario" id="conta-mesa-add" type="button" style="margin-bottom:14px">+ Nueva mesa</button>
-          <div id="conta-mesas-list"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></div>
+          <div id="conta-mesas-list"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></div>
         </div>
       </div>
 
@@ -500,7 +509,7 @@
         <div style="background:rgba(234,183,73,.12);border:1px solid rgba(234,183,73,.4);border-radius:10px;padding:12px 14px;margin-bottom:14px">
           <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;color:var(--tinta-70);margin-bottom:10px">
             <input id="conta-carta-aviso-activo" type="checkbox" style="width:16px;height:16px;accent-color:#095544">
-            📣 Mostrar avisos arriba de la carta
+            Mostrar avisos arriba de la carta
           </label>
           <div class="cfg-campo" style="margin-bottom:10px">
             <label class="cfg-label">Color del aviso</label>
@@ -514,18 +523,6 @@
           <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:8px">Si agregas más de uno, se ven como un carrusel que la gente puede deslizar.</span>
         </div>
 
-        <div style="background:rgba(9,85,68,.08);border:1px solid rgba(9,85,68,.3);border-radius:10px;padding:12px 14px">
-          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;color:var(--tinta-70);margin-bottom:10px">
-            <input id="conta-carta-domicilio-activo" type="checkbox" style="width:16px;height:16px;accent-color:#095544">
-            🛵 Ofrecer domicilio en la carta
-          </label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div class="cfg-campo" style="margin-bottom:10px"><label class="cfg-label">Valor del domicilio</label><input class="cfg-input" id="conta-carta-domicilio-valor" type="text" inputmode="numeric" placeholder="Ej: 5.000"></div>
-            <div class="cfg-campo" style="margin-bottom:10px"><label class="cfg-label">Pedido mínimo <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label><input class="cfg-input" id="conta-carta-domicilio-minimo" type="text" inputmode="numeric" placeholder="Ej: 20.000"></div>
-          </div>
-          <div class="cfg-campo" style="margin-bottom:0"><label class="cfg-label">Tiempo estimado <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label><input class="cfg-input" id="conta-carta-domicilio-tiempo" type="text" placeholder="Ej: 30-45 min"></div>
-        </div>
-
         <button class="btn btn--primario" id="conta-carta-promos-guardar" type="button" style="margin-top:14px">Guardar cambios</button>
       </div>
 
@@ -533,18 +530,12 @@
         <button type="button" class="cc-seccion__volver" data-carta-volver><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg> Carta</button>
         <h3 class="cc-seccion__titulo">Comentarios de clientes</h3>
         <div class="card">
-          <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">Los clientes comentan tus productos desde la carta -- nadie los ve en público hasta que tú los apruebes acá.</p>
-          <div id="conta-carta-comentarios-list"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></div>
+          <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">Los clientes comentan tus productos desde la carta: nadie los ve en público hasta que tú los apruebes acá.</p>
+          <div id="conta-carta-comentarios-list"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></div>
         </div>
       </div>
 
     </div>
-
-        <!-- ---------- NUEVO GASTO ---------- -->
-        <div id="contasub-gasto" style="display:none">
-          <button class="btn btn--primario" id="conta-gasto-add" type="button" style="margin-bottom:14px;width:100%;justify-content:center">➖ Nuevo gasto</button>
-          <p style="font-size:12.5px;color:var(--tinta-45);text-align:center">El historial completo de gastos está en la pestaña Balance.</p>
-        </div>
 
         <!-- ---------- COSTOS: insumos, receta por producto y margen ---------- -->
         <div id="contasub-costos" style="display:none">
@@ -560,7 +551,7 @@
 
           <div class="card" style="margin-bottom:16px">
             <div class="card__head"><span class="card__title">Margen de ganancia que quieres</span></div>
-            <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:12px">Con esto calculamos el precio sugerido de cada producto en "Costo y margen por producto" -- cuánto deberías cobrar para ganar ese % sobre el precio de venta.</p>
+            <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:12px">Con esto calculamos el precio sugerido de cada producto en "Costo y margen por producto": cuánto deberías cobrar para ganar ese % sobre el precio de venta.</p>
             <div style="display:flex;gap:10px;align-items:center">
               <input class="cfg-input" id="costos-margen-objetivo" type="number" min="0" max="95" step="1" style="max-width:120px" placeholder="30">
               <span style="font-size:14px;color:var(--tinta-60)">%</span>
@@ -569,29 +560,29 @@
           </div>
 
           <details class="card" open>
-            <summary style="cursor:pointer;font-family:'Anton',sans-serif;font-size:17px;font-weight:700">Insumos</summary>
+            <summary id="cos-insumos" style="cursor:pointer;font-family:var(--display);font-size:17px;font-weight:700">Insumos</summary>
             <div style="padding:16px 0 4px">
-              <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">Materia prima que compras (harina, queso, vasos...). El costo por unidad se calcula solo a partir de lo que pagaste.</p>
+              <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px"><span id="cos-insumos-p">Materia prima que compras (harina, queso, vasos...).</span> El costo por unidad se calcula solo a partir de lo que pagaste.</p>
               <button class="btn btn--primario" id="costos-insumo-add" type="button" style="margin-bottom:14px;width:100%;justify-content:center">+ Agregar insumo</button>
-              <input class="cfg-input" id="costos-insumos-buscar" type="text" placeholder="🔍 Buscar insumo..." style="margin-bottom:12px">
-              <div id="costos-insumos-list"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></div>
+              <input class="cfg-input" id="costos-insumos-buscar" type="text" placeholder="Buscar insumo..." style="margin-bottom:12px">
+              <div id="costos-insumos-list"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></div>
             </div>
           </details>
 
-          <details class="card" style="margin-top:16px">
-            <summary style="cursor:pointer;font-family:'Anton',sans-serif;font-size:17px;font-weight:700">Recetas primarias</summary>
+          <details id="cos-primarias" class="card" style="margin-top:16px">
+            <summary style="cursor:pointer;font-family:var(--display);font-size:17px;font-weight:700">Recetas primarias</summary>
             <div style="padding:16px 0 4px">
-              <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">Mezclas base que usas en varios productos (ej. una salsa) -- arma la receta una sola vez con sus insumos y cuánto rinde, y después úsala como un ingrediente más en la Receta final de cualquier producto.</p>
+              <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">Mezclas base que usas en varios productos (ej. una salsa): arma la receta una sola vez con sus insumos y cuánto rinde, y después úsala como un ingrediente más en la Receta final de cualquier producto.</p>
               <button class="btn btn--primario" id="costos-primaria-add" type="button" style="margin-bottom:14px;width:100%;justify-content:center">+ Agregar receta primaria</button>
-              <div id="costos-primarias-list"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></div>
+              <div id="costos-primarias-list"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></div>
             </div>
           </details>
 
           <details class="card" style="margin-top:16px" open>
-            <summary style="cursor:pointer;font-family:'Anton',sans-serif;font-size:17px;font-weight:700">Costo y margen por producto</summary>
+            <summary style="cursor:pointer;font-family:var(--display);font-size:17px;font-weight:700">Costo y margen por producto</summary>
             <div style="padding:16px 0 4px">
-              <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">Arma la receta final de cada producto (qué insumos o recetas primarias usa y cuánto) para que el costo y el margen salgan solos.</p>
-              <div id="costos-productos-list"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></div>
+              <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px"><span id="cos-prod-p">Arma la receta final de cada producto (qué insumos o recetas primarias usa y cuánto) para que el costo y el margen salgan solos.</span></p>
+              <div id="costos-productos-list"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></div>
             </div>
           </details>
         </div>
@@ -619,13 +610,13 @@
           <div class="card" style="margin-bottom:16px">
             <div class="card__head"><span class="card__title">Horas pico</span></div>
             <p style="font-size:12px;color:var(--tinta-45);margin-bottom:10px">Cuándo entra más gente a tu carta, de los últimos 90 días.</p>
-            <div id="metricas-horas-pico"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></div>
+            <div id="metricas-horas-pico"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></div>
           </div>
 
           <div class="card">
             <div class="card__head"><span class="card__title">Top 10 productos más vendidos</span></div>
             <p style="font-size:12px;color:var(--tinta-45);margin-bottom:10px">Basado en tus últimos pedidos de la carta.</p>
-            <div id="metricas-top-productos"><span class="brand-loader"><img src="https://elclubdelagente.com/icon-club.png" alt=""></span></div>
+            <div id="metricas-top-productos"><span class="brand-loader"><img src="marca/icono-app.svg" alt=""></span></div>
           </div>
         </div>
       </div>
@@ -634,7 +625,7 @@
 
   <!-- Modal genérico que dashboard.js reusa para TODOS los formularios de
        Mi Contabilidad (gasto, ingreso, producto, mesa, grupo de toppings,
-       constructor de "Nuevo pedido"...) -- mismos ids que Perfil.html
+       constructor de "Nuevo pedido"...): mismos ids que Perfil.html
        (ver abrirModalTienda/cerrarModalTienda en dashboard.js), vive
        fuera de #negtab-contabilidad allá también. -->
   <div class="activar-overlay" id="modal-tienda" style="display:none" role="dialog" aria-modal="true">
@@ -647,19 +638,20 @@
 
   <div class="toast" id="toast"></div>
 
-  <!-- lucide ANTES de dashboard.js -- este lo usa para pintar los íconos
+  <!-- lucide ANTES de dashboard.js: este lo usa para pintar los íconos
        (window.lucide.createIcons()), mismo paquete/versión que Perfil.html. -->
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 
   <!-- Reusa 100% de la lógica de Mi Contabilidad de El Club de la Gente,
-       cargada cruzado -- cero código duplicado. Mismo ?v= que use
+       cargada cruzado: cero código duplicado. Mismo ?v= que use
        Perfil.html en cada momento. -->
-  <script type="module" src="https://elclubdelagente.com/dashboard.js?v=324"></script>
-  <script type="module" src="aviso-cobro.js?v=1"></script>
+  <script type="module" src="https://elclubdelagente.com/dashboard.js?v=325"></script>
+  <script type="module" src="aviso-cobro.js?v=2"></script>
+  <script type="module" src="panel.js?v=1"></script>
 
   <!-- Red de seguridad propia de esta página: dashboard.js bloquea el
        scroll del body mientras hay un modal abierto (bloquearScroll/
-       desbloquearScroll) y lo suelta al cerrarlo -- pensado para
+       desbloquearScroll) y lo suelta al cerrarlo: pensado para
        Perfil.html, donde ya hay más historial de navegación detrás. Acá,
        si por lo que sea el bloqueo no se suelta bien, la página entera
        queda sin poder deslizarse. Esto lo libera solo, sin tocar nada si

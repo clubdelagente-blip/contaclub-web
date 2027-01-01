@@ -1,0 +1,100 @@
+/* ============================================================
+   ContaClub — lo propio del panel: la pestaña Inicio, la navegación en el
+   celular y las palabras de cada tipo de negocio. Los datos los carga
+   dashboard.js y los pasa con el evento "conta:datos"; acá no se consulta
+   ni se guarda nada.
+   ============================================================ */
+import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const COP = (n) => (n < 0 ? "−" : "") + "$" + Math.abs(Math.round(n || 0)).toLocaleString("es-CO");
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const ico = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const suma = (l) => l.reduce((s, x) => s + Number(x.monto || 0), 0);
+const mayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+const SECCIONES = { inicio: ["Inicio", ""], pedido: ["Pedidos", "Lo de hoy, por cobrar y por entregar"], carta: ["Carta", "Lo que ven tus clientes"], balance: ["Cuentas", "Cuánto entra, cuánto sale y cuánto te queda"], fidelizacion: ["Clientes", "Premia a quienes vuelven"], costos: ["Costos", "Cuánto te deja cada venta"], metricas: ["Visitas", "Quién entra a tu carta y cuándo"] };
+const nav = $("#contasub-nav"), mas = $("#nav-mas");
+function cerrarMas() { nav.classList.remove("is-abierto"); mas.setAttribute("aria-expanded", "false"); }
+mas.onclick = (e) => { e.stopPropagation(); mas.setAttribute("aria-expanded", nav.classList.toggle("is-abierto")); };
+document.addEventListener("click", (e) => { if (!e.target.closest("#nav-mas")) cerrarMas(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarMas(); });
+function titular(sub) {
+  const [t, d] = SECCIONES[sub]; $("#panel-titulo").textContent = sub === "inicio" ? saludo() : t; $("#panel-sub").textContent = d;
+  mas.classList.toggle("is-on", !!$(`[data-contasub="${sub}"]`)?.classList.contains("es-mas"));
+}
+nav.addEventListener("click", (e) => { const b = e.target.closest("[data-contasub]"); if (b) { titular(b.dataset.contasub); scrollTo(0, 0); } });
+const saludo = () => { const h = new Date().getHours(); return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"; };
+titular("inicio");
+
+function ir(sub, seccion, boton) {
+  $(`[data-contasub="${sub}"]`)?.click();
+  if (seccion) $(`[data-carta-ir="${seccion}"]`)?.click();
+  if (boton) $(boton)?.click();
+}
+
+/* ---------- Inicio ---------- */
+let ultimaVenta = null;
+document.addEventListener("conta:datos", ({ detail: d }) => {
+  const tipo = tipoNegocio(d.negocio.carta_tipo_negocio), v = tipo.voz, publica = d.nivel !== 1;
+  palabras(tipo);
+  const logo = $("#contaclub-logo"), inicial = ($("#contaclub-negocio-nombre").textContent.trim()[0] || "").toUpperCase();
+  if (!$("img", logo)) logo.textContent = inicial;
+  const hoy = new Date(), dia = (n) => { const x = new Date(hoy); x.setDate(x.getDate() - n); return x; };
+  const venta = (f) => suma(d.ingresos.filter(i => String(i.fecha).slice(0, 10) === f));
+  const semana = [6, 5, 4, 3, 2, 1, 0].map(n => ({ f: dia(n), v: venta(iso(dia(n))) })), tope = Math.max(1, ...semana.map(x => x.v));
+  const deHoy = semana[6].v, ayer = semana[5].v;
+  const mes = iso(hoy).slice(0, 7), ent = suma(d.ingresos.filter(i => String(i.fecha).startsWith(mes))), sal = suma(d.gastos.filter(g => String(g.fecha).startsWith(mes)));
+  const pend = d.pedidos.filter(p => p.created_at && iso(new Date(p.created_at)) === iso(hoy) && p.estado !== "cancelado" && !(p.estado === "entregado" && p.pagado));
+  const pasos = [
+    [d.productos.length > 0, `Agrega tus ${v.cosas}`, "Con nombre y precio basta", ["carta", "catalogo", "#conta-carta-producto-add"]],
+    publica && [d.productos.some(p => p.imagen_url), "Ponle foto a lo que más vendes", "Es lo primero que miran", ["carta", "catalogo"]],
+    publica && [!!d.negocio.tienda_llave_pago, "Pon la llave donde te pagan", "Nequi, Bancolombia o Bre-B", ["carta", "cobros"]],
+    publica && tipo.mesas && [d.mesas.length > 0, "Crea tus mesas", "Cada una con su código QR", ["carta", "mesas"]],
+    [d.ingresos.length > 0, "Registra tu primera venta", "Queda sola en tus cuentas", ["pedido", null, "#conta-nuevo-pedido-btn"]],
+    [d.gastos.length > 0, "Anota tu primer gasto", "Así sabes cuánto te queda", ["balance", null, "#conta-gasto-add"]],
+  ].filter(Boolean);
+  const hechos = pasos.filter(p => p[0]).length, acciones = [
+    [`Nuevo pedido`, '<path d="M12 5v14M5 12h14"/>', ["pedido", null, "#conta-nuevo-pedido-btn"]],
+    ["Anotar gasto", '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9h6"/>', ["balance", null, "#conta-gasto-add"]],
+    [`Agregar ${v.cosa}`, '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>', ["carta", "catalogo", "#conta-carta-producto-add"]],
+  ];
+  const caja = $("#contasub-inicio");
+  caja.innerHTML = `<div class="ini">
+    <section class="ini-hoy"><div><h2>Vendiste hoy</h2><strong id="ini-total">${COP(deHoy)}</strong><p>${deHoy ? (ayer ? `Ayer cerraste en ${COP(ayer)}` : "Ayer no registraste ventas") : "Las ventas de tu carta aparecen aquí solas"}</p></div>
+      <ol class="ini-semana" aria-label="Ventas de los últimos siete días">${semana.map((x, i) => `<li class="${i === 6 ? "es-hoy" : ""}" title="${x.f.toLocaleDateString("es-CO", { weekday: "long", day: "numeric" })}: ${COP(x.v)}"><i style="--h:${(x.v / tope).toFixed(3)};--i:${i}"></i><span aria-hidden="true">${i === 6 ? "Hoy" : x.f.toLocaleDateString("es-CO", { weekday: "short" }).slice(0, 3)}</span><span class="solo-lector">${COP(x.v)}</span></li>`).join("")}</ol></section>
+    <div class="ini-acc">${acciones.map(([t, i], k) => `<button type="button" data-acc="${k}">${ico(i)}${esc(t)}</button>`).join("")}${publica ? `<a href="Carta.html?aliado=${esc(d.negocioId)}" target="_blank" rel="noopener">${ico('<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>')}Ver mi ${v.carta === "Catálogo" ? "catálogo" : "carta"}</a>` : ""}</div>
+    ${hechos < pasos.length ? `<section class="ini-caja ini-pasos"><header><h2>Te falta poco</h2><div class="anillo" style="--p:${hechos / pasos.length * 100}"><b>${hechos}/${pasos.length}</b></div></header>
+      <ul>${pasos.map(([ok, t, s], i) => ok ? `<li class="is-hecho">${ico('<path d="M5 12.5l4.500 4.500L19 7.500"/>')}<span>${esc(t)}</span></li>` : `<li><button type="button" data-paso="${i}"><i></i><span><b>${esc(t)}</b><small>${esc(s)}</small></span>${ico('<path d="M9 6l6 6-6 6"/>')}</button></li>`).join("")}</ul></section>` : ""}
+    <section class="ini-caja"><header><h2>Por atender</h2><button type="button" class="ini-link" data-ver="pedido">Ver pedidos</button></header>
+      ${pend.length ? `<ul class="ini-ped">${pend.slice(0, 4).map(p => `<li><span><b>${esc(p.mesa_nombre || p.cliente_nombre || "Pedido")}</b><small>${esc((Array.isArray(p.items) ? p.items : []).map(i => `${i.cantidad} ${i.nombre}`).join(", "))}</small></span><span class="ini-monto">${COP(p.monto_total)}<small>${p.pagado ? "Pagado" : "Por cobrar"}</small></span></li>`).join("")}</ul>${pend.length > 4 ? `<p class="ini-nada">Y ${pend.length - 4} más.</p>` : ""}` : `<p class="ini-nada">No tienes pedidos pendientes. Cuando llegue uno, suena un aviso.</p>`}</section>
+    <section class="ini-caja"><header><h2>${mayus(hoy.toLocaleDateString("es-CO", { month: "long" }))}</h2><button type="button" class="ini-link" data-ver="balance">Ver cuentas</button></header>
+      <dl class="ini-mes"><div><dt>Entró</dt><dd>${COP(ent)}</dd></div><div><dt>Salió</dt><dd>${COP(sal)}</dd></div><div class="total"><dt>Va quedando</dt><dd>${COP(ent - sal)}</dd></div></dl></section>
+  </div>`;
+  $$("[data-acc]", caja).forEach(b => b.onclick = () => ir(...acciones[b.dataset.acc][2]));
+  $$("[data-paso]", caja).forEach(b => b.onclick = () => ir(...pasos[b.dataset.paso][3]));
+  $$("[data-ver]", caja).forEach(b => b.onclick = () => ir(b.dataset.ver));
+  if (ultimaVenta !== null && ultimaVenta === deHoy) caja.classList.add("sin-entrada");
+  else { caja.classList.remove("sin-entrada"); contar($("#ini-total"), ultimaVenta || 0, deHoy); }
+  ultimaVenta = deHoy;
+});
+function contar(el, de, a) {
+  if (de === a || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const t0 = performance.now();
+  (function paso(t) { const k = Math.min(1, Math.max(0, (t - t0) / 900)); el.textContent = COP(de + (a - de) * (1 - (1 - k) ** 4)); if (k < 1 && el.isConnected) requestAnimationFrame(paso); })(t0);
+}
+
+// "Carta" es catálogo en una tienda; los "insumos" son mercancía o productos.
+function palabras(tipo) {
+  const v = tipo.voz, cat = v.carta === "Catálogo";
+  $('[data-contasub="carta"] span').textContent = v.carta; SECCIONES.carta[0] = v.carta;
+  $$('[data-voz="cosas"]').forEach(x => x.textContent = mayus(v.cosas));
+  if ($('[data-contasub="carta"]').classList.contains("is-on")) titular("carta");
+  if (tipo.familia !== "comercio" && tipo.familia !== "servicio") return;
+  $("#cos-insumos").textContent = cat ? "Lo que compras" : "Productos que usas";
+  $("#cos-insumos-p").textContent = cat ? "La mercancía y los empaques que compras para vender." : "Lo que gastas en cada servicio: cera, tinte, cuchillas, comisión.";
+  $("#costos-insumo-add").textContent = cat ? "Agregar compra" : "Agregar producto o comisión"; $("#costos-insumos-buscar").placeholder = "Buscar";
+  $("#cos-primarias").hidden = true;
+  $("#cos-prod-p").textContent = cat ? "Dile a cada producto cuánto te costó y el margen sale solo." : "Dile a cada servicio qué gasta y el margen sale solo.";
+}

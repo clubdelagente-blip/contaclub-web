@@ -15,7 +15,7 @@ async function iniciar() {
   const { data: n } = await supabase.from("aliados").select("contaclub_activo, contaclub_plan_id, contaclub_pagado_hasta").eq("user_id", session.user.id).maybeSingle();
   if (!n) return;
   if (!n.contaclub_plan_id) {
-    if (n.contaclub_activo === false) location.replace("pagar-implementacion.html"); // creada sin elegir plan
+    if (n.contaclub_activo === false) location.replace("empezar.html"); // creada sin elegir plan
     return;
   }
   if (!n.contaclub_pagado_hasta) return;

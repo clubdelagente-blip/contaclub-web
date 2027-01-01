@@ -31,3 +31,14 @@ carrusel, vitrina o lista) y la función pública que lo lee. Todos quedan en
 Reels hasta que elijan otro en Carta > Apariencia. Mientras no se corra, las
 cartas se ven en Reels y el selector no aparece en el panel. El código de los
 estilos vive en `carta-estilos.js` y `carta-estilos.css` de El Club.
+
+## Tipos de negocio
+
+`04_tipos_negocio.sql`, también en ContaClub. Quita el límite de valores de
+`carta_tipo_negocio` si existe (bar y ropa son nuevos) y devuelve dos
+renglones: ambos deben decir "listo". Qué cambia por tipo (palabras, estilo,
+categorías de cuentas) vive en `negocio-tipos.js` de El Club.
+
+El camino de un negocio nuevo: registro → `empezar.html` (plan y pago,
+negocio, productos, diseño, cobros, cuentas, código QR) → `dashboard.html`.
+`pagar-implementacion.html` queda para renovar.

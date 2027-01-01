@@ -50,7 +50,7 @@ async function continuarConSesion(session) {
       $("#cb-error").hidden = false;
       return;
     }
-    location.href = "foto-perfil.html";
+    location.href = "empezar.html";
     return;
   }
 

@@ -65,7 +65,7 @@ $("#login-form")?.addEventListener("submit", async (e) => {
     return;
   }
   const cuentaRecienCreada = await crearFilasNegocioSiHacenFalta(data.user.id);
-  if (cuentaRecienCreada) { location.href = "foto-perfil.html"; return; }
+  if (cuentaRecienCreada) { location.href = "empezar.html"; return; }
   // Un admin del Club (mismo auth.users, panel distinto) entra directo al
   // panel de ContaClub en vez del dashboard de negocio -- ese ni le aplica.
   const { data: perfil } = await supabase.from("perfiles").select("rol").eq("id", data.user.id).maybeSingle();
