@@ -23,3 +23,11 @@ Prueba: `pruebas/cobros.sh` (Postgres local).
 mayor entre el % y el mínimo, desde el primer mes completo. Solo a negocios
 registrados desde `minimo_desde`; los anteriores siguen igual. Se aplica al
 tocar "Calcular cobros del mes pasado" en el Admin.
+
+## Estilo de la carta
+
+`03_estilo_carta.sql`, también en ContaClub. Agrega `carta_estilo` (reels,
+carrusel, vitrina o lista) y la función pública que lo lee. Todos quedan en
+Reels hasta que elijan otro en Carta > Apariencia. Mientras no se corra, las
+cartas se ven en Reels y el selector no aparece en el panel. El código de los
+estilos vive en `carta-estilos.js` y `carta-estilos.css` de El Club.

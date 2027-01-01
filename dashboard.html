@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://elclubdelagente.com/styles.css?v=144">
   <link rel="stylesheet" href="https://elclubdelagente.com/estilos.css?v=23">
   <link rel="stylesheet" href="https://elclubdelagente.com/dashboard.css?v=57">
-  <link rel="stylesheet" href="app.css?v=11">
+  <link rel="stylesheet" href="app.css?v=12">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
   <!-- Estas clases NO viven en ningún .css externo -- van en un <style>
@@ -368,6 +368,16 @@
             </div>
             <p style="font-size:11.5px;color:var(--tinta-45);text-align:center;margin-top:8px">Se actualiza al momento mientras cambias los colores -- nada se publica hasta que le des a "Guardar personalización".</p>
           </div>
+          <fieldset class="estilos-carta" id="conta-carta-estilos" hidden>
+            <legend class="cfg-label">¿Cómo quieres mostrar tus productos?</legend>
+            <div class="estilos-carta__fila">
+              <label class="estilo-op"><input type="radio" name="carta-estilo" value="reels"><svg viewBox="0 0 60 84" aria-hidden="true"><rect class="f" x="4" y="4" width="52" height="76" rx="5"/><path class="l" d="M10 64h24M10 71h16"/></svg><b>Reels</b><span>Una foto por pantalla</span></label>
+              <label class="estilo-op"><input type="radio" name="carta-estilo" value="carrusel"><svg viewBox="0 0 60 84" aria-hidden="true"><rect class="f" x="13" y="10" width="34" height="46" rx="5"/><path class="s" d="M4 15h5v36H4zM51 15h5v36h-5z"/><path class="t" d="M20 64h20M24 71h12"/></svg><b>Carrusel</b><span>Tarjetas que pasan de lado</span></label>
+              <label class="estilo-op"><input type="radio" name="carta-estilo" value="vitrina"><svg viewBox="0 0 60 84" aria-hidden="true"><rect class="f" x="5" y="6" width="23" height="26" rx="4"/><rect class="f" x="32" y="6" width="23" height="26" rx="4"/><rect class="f" x="5" y="45" width="23" height="26" rx="4"/><rect class="f" x="32" y="45" width="23" height="26" rx="4"/><path class="t" d="M6 37h14M33 37h14M6 76h14M33 76h14"/></svg><b>Vitrina</b><span>Dos columnas con foto</span></label>
+              <label class="estilo-op"><input type="radio" name="carta-estilo" value="lista"><svg viewBox="0 0 60 84" aria-hidden="true"><rect class="f" x="38" y="7" width="17" height="17" rx="4"/><rect class="f" x="38" y="33" width="17" height="17" rx="4"/><rect class="f" x="38" y="59" width="17" height="17" rx="4"/><path class="t" d="M6 12h24M6 19h14M6 38h24M6 45h14M6 64h24M6 71h14"/></svg><b>Lista</b><span>Foto pequeña y precio</span></label>
+            </div>
+            <p>Mírala en la vista previa de arriba. Puedes cambiarla cuando quieras, tus productos no se tocan.</p>
+          </fieldset>
           <div class="cfg-campo">
             <label class="cfg-label">Mensaje de bienvenida <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label>
             <textarea class="cfg-input" id="conta-carta-bienvenida-mensaje" rows="2" placeholder='Ej: "¡Bienvenido! Elige una de las dos opciones para continuar"'></textarea>
@@ -644,7 +654,7 @@
   <!-- Reusa 100% de la lógica de Mi Contabilidad de El Club de la Gente,
        cargada cruzado -- cero código duplicado. Mismo ?v= que use
        Perfil.html en cada momento. -->
-  <script type="module" src="https://elclubdelagente.com/dashboard.js?v=304"></script>
+  <script type="module" src="https://elclubdelagente.com/dashboard.js?v=324"></script>
   <script type="module" src="aviso-cobro.js?v=1"></script>
 
   <!-- Red de seguridad propia de esta página: dashboard.js bloquea el
