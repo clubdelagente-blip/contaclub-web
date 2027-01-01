@@ -7,6 +7,7 @@
    ============================================================ */
 import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
 import { abrirPedido, refrescarPedido } from './tomar-pedido.js?v=3';
+import { paraBlanco, mezclar, leerColor } from 'https://elclubdelagente.com/colores.js?v=1';
 import { claseDe, ordenarMenu, vendeSinPedido, datosHoy, bloquesDe } from './inicios.js?v=2';
 
 // dashboard.js abre esta pantalla en "Nuevo pedido" y la pone al día.
@@ -52,6 +53,24 @@ const guiaDe = (v, tipo, publica) => [
   publica && ["listo", "Imprime tu código QR", "Para que tus clientes pidan"],
 ].filter(Boolean);
 
+/* ---------- Los colores del negocio visten el panel ---------- */
+function vestir(color) {
+  const c = leerColor(color); if (!c) return;
+  const raiz = document.body.style, fondo = paraBlanco(c, 8);
+  Object.entries({ "--bosque": fondo, "--verde": paraBlanco(c, 5), "--verde-hover": fondo, "--verde-claro": paraBlanco(c, 5), "--verde-soft": mezclar(c, "#ffffff", .88), "--menta": mezclar(c, "#ffffff", .78) }).forEach(([k, v]) => raiz.setProperty(k, v));
+  try { localStorage.setItem("cc_color", c); } catch {}
+}
+try { vestir(localStorage.getItem("cc_color")); } catch {} // el de la última vez, mientras carga
+const enlaceIg = (u) => /^https:\/\/(www\.)?instagram\.com\//i.test(u || "") ? u : "";
+function fachada(n, nombre) {
+  const url = (u) => /^https:\/\//i.test(u || "") ? esc(u).replace(/[()\\]/g, encodeURIComponent) : "", foto = url(n.carta_portada_url), logo = url(n.imagen_url), ig = enlaceIg(n.instagram);
+  const datos = [n.direccion && `<span>${ico('<path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>')}${esc(n.direccion)}</span>`, ig && `<a href="${esc(ig)}" target="_blank" rel="noopener">${ico('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/>')}@${esc(ig.split("/")[3]?.split("?")[0] || "")}</a>`].filter(Boolean).join("");
+  return `<section class="fachada ${foto ? "con-foto" : ""}" ${foto ? `style="background-image:url('${foto}')"` : ""}><i class="fachada__logo" ${logo ? `style="background-image:url('${logo}')"` : ""}>${logo ? "" : esc((nombre.trim()[0] || "").toUpperCase())}</i>
+    <div><h2>${esc(nombre)}</h2>${n.carta_bienvenida_mensaje ? `<p>${esc(n.carta_bienvenida_mensaje)}</p>` : logo ? "" : "<p>Sube tu logo y tus colores para que este panel se vea tuyo.</p>"}${datos ? `<div class="fachada__datos">${datos}</div>` : ""}</div>
+    <a class="fachada__editar" href="empezar.html#marca">${logo ? "Editar" : "Poner mi marca"}</a></section>`;
+}
+document.addEventListener("conta:marca", ({ detail: { negocio } }) => { vestir(negocio.carta_color); const f = $(".fachada"); if (f) f.outerHTML = fachada(negocio, $("#contaclub-negocio-nombre").textContent); });
+
 /* ---------- En espera: negocio elegido, pago sin aprobar ---------- */
 document.addEventListener("conta:espera", ({ detail: { negocio, publica, pruebaHasta, revisar } }) => {
   const tipo = tipoNegocio(negocio.carta_tipo_negocio), v = tipo.voz, pagado = !!negocio.contaclub_implementacion_comprobante_url;
@@ -83,6 +102,7 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
   const deHoy = semana[6].v, ayer = semana[5].v;
   const mes = iso(hoy).slice(0, 7), ent = suma(d.ingresos.filter(i => String(i.fecha).startsWith(mes))), sal = suma(d.gastos.filter(g => String(g.fecha).startsWith(mes)));
   const visto = (p) => { try { return (JSON.parse(localStorage.getItem("cc_pasos_" + d.negocioId)) || []).includes(p); } catch { return false; } };
+  vestir(d.negocio.carta_color);
   const guia = guiaDe(v, tipo, publica), listos = { productos: d.productos.length > 0, diseno: visto("diseno"), cobros: !!d.negocio.tienda_llave_pago || visto("cobros"), cuentas: visto("cuentas"), listo: visto("fiesta") };
   const pasos = [...guia.map(([id, t, s]) => [listos[id], t, s, `empezar.html#${id}`]),
     [d.ingresos.length > 0, "Registra tu primera venta", "Queda sola en tus cuentas", ["pedido", null, "#conta-nuevo-pedido-btn"]]];
@@ -95,6 +115,7 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
   ];
   const caja = $("#contasub-inicio");
   caja.innerHTML = `<div class="ini">
+    ${fachada(d.negocio, $("#contaclub-negocio-nombre").textContent)}
     ${guiar ? `<section class="ini-caja ini-pasos"><header><div><h2>${hechos ? "Te falta poco" : "Configura tu negocio"}</h2><p>${hechos ? `Sigue: ${esc(sigue[1].toLowerCase())}.` : "Te llevamos paso a paso. Lo que hagas queda guardado."}</p></div><div class="anillo" style="--p:${hechos / pasos.length * 100}"><b>${hechos}/${pasos.length}</b></div></header>
       <ol>${pasos.map(([ok, t, s, va], i) => {
         const dentro = `<i>${ok ? CHULO : i + 1}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span>`;

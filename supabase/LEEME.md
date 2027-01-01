@@ -83,3 +83,13 @@ cambia nada, y el código nuevo sin este SQL solo esconde la opción.
 - Cada renglón del pedido lleva `variante` (el id). La base valida que quede y la
   descuenta al entrar el pedido, sin importar de dónde venga. Al cancelar vuelve.
 - Inventario usa `contaclub_variantes_mover`.
+
+## Recordatorios
+
+`09_recordatorios.sql`, también en ContaClub y después del 07 (no hay 08). Crea
+`contaclub_recordatorios`: lo que se manda desde Admin > Avisos al panel de un
+negocio, si lo vio, y cuándo se le abrió el chat de WhatsApp.
+
+- La barra de vencimiento (`aviso-cobro.js`) sigue saliendo sola, sin esto.
+- El negocio ve el último sin cerrar. Si ya pagó, deja de mostrarse.
+- WhatsApp se anota al abrir el chat; no se sabe si el mensaje se envió.

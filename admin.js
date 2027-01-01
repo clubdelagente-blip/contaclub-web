@@ -52,17 +52,18 @@ async function iniciar() {
 }
 async function cargar() {
   const cuenta = (t, s = "*") => supabase.from(t).select(s);
-  const [n, p, pg, co, cf, vi, re, ga] = await Promise.all([
+  const [n, p, pg, co, cf, vi, re, ga, av] = await Promise.all([
     cuenta("aliados", "id, user_id, nombre, whatsapp, imagen_url, carta_tipo_negocio, contaclub_plan_id, contaclub_activo, contaclub_pagado_hasta, contaclub_prueba_hasta, contaclub_meses, contaclub_implementacion_pagada, contaclub_implementacion_pagada_en, contaclub_implementacion_comprobante_url").eq("contaclub_standalone", true).order("nombre"),
     cuenta("contaclub_planes").order("orden"), cuenta("contaclub_pagos").order("created_at", { ascending: false }),
     cuenta("contaclub_cobros_mensuales").order("mes", { ascending: false }), cuenta("contaclub_config").eq("id", true).maybeSingle(),
     supabase.rpc("contaclub_visitas_por_negocio"), supabase.rpc("contaclub_admin_resumen"), cuenta("contaclub_gastos").order("fecha", { ascending: false }),
+    cuenta("contaclub_recordatorios").order("creado_en", { ascending: false }).limit(1000),
   ]);
   const malo = [n, p, pg, co].find(r => r.error);
   if (malo) { console.error(malo.error); throw new Error("No pudimos cargar los datos. Revisa tu internet y recarga la página."); }
   hoy = dia();
   planes = p.data || []; pagos = pg.data || []; cobros = co.data || []; config = cf.data || {}; gastos = ga.data || [];
-  conResumen = !re.error; conGastos = !ga.error;
+  conResumen = !re.error; conGastos = !ga.error; conAvisos = !av.error; recordatorios = av.data || [];
   visitas = new Map((vi.data || []).map(v => [v.negocio_id, v]));
   const res = new Map((re.data || []).map(r => [r.negocio_id, r]));
   negocios = (n.data || []).map(x => ({ ...x, mas: res.get(x.id) || {}, plan: planes.find(y => y.id === x.contaclub_plan_id) || null }));
@@ -117,7 +118,7 @@ function mensaje(n) {
   if (n.estado === "sinpagar") return h + "Vimos que creaste tu cuenta en ContaClub. ¿Te ayudamos a activarla? Puedes seguir aquí: https://contaclub.online/login.html";
   return h + "Te escribimos de ContaClub.";
 }
-const btnWa = (n, t, clase = "btn btn--linea", m = mensaje(n)) => { const u = whatsapp(n, m); return u ? `<a class="${clase}" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : ""; };
+const btnWa = (n, t, clase = "btn btn--linea", m = mensaje(n)) => { const u = whatsapp(n, m); return u ? `<a class="${clase}" data-wa="${esc(n.id)}" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : ""; };
 
 /* ---------- Plata ---------- */
 function movimientos() {
@@ -226,12 +227,60 @@ function porHacer() {
   return l;
 }
 
+/* ---------- Recordatorios (supabase/09_recordatorios.sql) ---------- */
+let recordatorios = [], conAvisos = false;
+const venceDe = (n) => n.contaclub_pagado_hasta || n.contaclub_prueba_hasta || null;
+const avisosDe = (n) => recordatorios.filter(r => r.negocio_id === n.id);
+// A quién hay que recordarle: lo que vence o ya venció, del más urgente al menos.
+const porRecordar = () => negocios.filter(n => ["vencido", "porvencer", "sinprueba"].includes(n.estado) || (n.estado === "prueba" && n.contaclub_prueba_hasta <= masDias(hoy, 2)))
+  .sort((a, b) => Math.abs(Date.parse(venceDe(a)) - Date.parse(hoy)) - Math.abs(Date.parse(venceDe(b)) - Date.parse(hoy)));
+// Sin aviso al panel por esta misma fecha de vencimiento.
+const sinAvisar = () => porRecordar().filter(n => !avisosDe(n).some(r => r.canal === "panel" && r.vence === venceDe(n)));
+const corta = (f) => fecha(f, { day: "numeric", month: "long" });
+const cuando = (f) => f === hoy ? "hoy" : f === masDias(hoy, 1) ? "mañana" : f === masDias(hoy, -1) ? "ayer" : `el ${corta(f)}`;
+const haceCuanto = (t) => { const d = Math.round((Date.parse(hoy) - Date.parse(dia(t))) / 864e5); return d <= 0 ? "hoy" : d === 1 ? "ayer" : `hace ${d} días`; };
+const queVence = (n) => n.estado === "sinprueba" ? `Su prueba terminó ${n.contaclub_prueba_hasta >= hoy ? "antes de tiempo" : cuando(n.contaclub_prueba_hasta)}` : n.estado === "prueba" ? `Su prueba termina ${cuando(n.contaclub_prueba_hasta)}` : n.estado === "vencido" ? `Su plan ${esc(n.plan?.nombre || "")} venció ${cuando(n.contaclub_pagado_hasta)}` : `Su plan ${esc(n.plan?.nombre || "")} vence ${cuando(n.contaclub_pagado_hasta)}`;
+function mensajePanel(n) {
+  const v = venceDe(n), plan = `Tu plan ${n.plan?.nombre || ""}`.trim();
+  if (n.estado === "vencido") return `${plan} venció el ${corta(v)}. Renuévalo para que tu panel siga abierto. Si ya pagaste, súbenos el comprobante.`;
+  if (n.estado === "porvencer") return `${plan} vence el ${corta(v)}. Si renuevas antes, el tiempo nuevo se suma al que te queda.`;
+  if (n.estado === "prueba") return `Tu prueba gratis termina el ${corta(v)}. Elige tu plan para que tu panel y tu carta sigan abiertos.`;
+  if (n.estado === "sinprueba") return "Tu prueba gratis terminó, pero todo lo que hiciste sigue guardado. Elige tu plan y sigues donde quedaste.";
+  return "";
+}
+function ultimoAviso(n) {
+  const r = avisosDe(n)[0]; if (!r) return `<small class="av av--no">Sin avisar</small>`;
+  return `<small class="av">${r.canal === "whatsapp" ? `WhatsApp ${haceCuanto(r.creado_en)}` : `Aviso al panel ${haceCuanto(r.creado_en)}, ${r.visto_en ? "ya lo vio" : "no lo ha visto"}`}</small>`;
+}
+const filaAviso = (r) => { const n = negocios.find(x => x.id === r.negocio_id); return `<li><div><span><b>${esc(n?.nombre || "Negocio eliminado")}</b><small>${esc(r.mensaje)}</small></span><span class="av-estado"><span class="pill pill--${r.canal === "whatsapp" ? "g" : r.visto_en ? "v" : "a"}">${r.canal === "whatsapp" ? "WhatsApp" : r.visto_en ? "Visto" : "Sin ver"}</span><small>${haceCuanto(r.creado_en)}</small></span></div></li>`; };
+const enviarPanel = async (filas) => bien(supabase.from("contaclub_recordatorios").insert(filas), filas.length > 1 ? `${filas.length} avisos enviados` : "Aviso enviado");
+const formAviso = (n) => abrirCaja(`<h2>Avisarle a ${esc(n.nombre)}</h2><p>Le aparece arriba de su panel la próxima vez que entre, y aquí ves si lo leyó.</p><label class="campo"><span>Mensaje</span><textarea name="mensaje" rows="5" maxlength="600" required>${esc(mensajePanel(n))}</textarea></label>${pie("Enviar aviso")}`, (f) => {
+  const mensaje = f.mensaje.value.trim(); if (!mensaje) throw new Error("Escribe el mensaje.");
+  return enviarPanel([{ negocio_id: n.id, canal: "panel", mensaje, vence: ["activo", "pausado", "sinpagar", "aprobar"].includes(n.estado) ? null : venceDe(n) }]);
+});
+const avisarTodos = () => { const l = sinAvisar(); confirmar(`¿Avisarles a ${l.length} ${l.length === 1 ? "negocio" : "negocios"}?`, `${l.map(n => n.nombre).join(", ")}. A cada uno le llega el mensaje según su fecha.`, "Enviar avisos", () => enviarPanel(l.map(n => ({ negocio_id: n.id, canal: "panel", mensaje: mensajePanel(n), vence: venceDe(n) })))); };
+// Al abrir WhatsApp queda anotado. Si la tabla no existe, el chat abre igual.
+document.addEventListener("click", async (e) => {
+  const a = e.target.closest("a[data-wa]"); if (!a || !conAvisos) return;
+  const n = negocios.find(x => x.id === a.dataset.wa), mensaje = new URL(a.href).searchParams.get("text").slice(0, 600);
+  const { error } = await supabase.from("contaclub_recordatorios").insert({ negocio_id: n.id, canal: "whatsapp", mensaje, vence: venceDe(n) });
+  if (!error) { await refrescar(); if (ficha.open) { const y = ficha.scrollTop; pintarFicha(ficha.dataset.id); ficha.scrollTop = y; } }
+});
+VISTAS.avisos = () => {
+  const l = porRecordar(), faltan = conAvisos ? sinAvisar().length : 0;
+  return `<header class="cab"><div><h1>Avisos</h1><p>Recuérdales a tus clientes que se les vence</p></div>${faltan ? `<div class="cab__btn"><button type="button" class="btn btn--naranja" id="avisar-todos">${faltan === 1 ? "Avisar al que falta" : `Avisar a los ${faltan} que faltan`}</button></div>` : ""}</header>
+    ${conAvisos ? "" : `<p class="nota">Para enviar avisos al panel de cada negocio falta correr supabase/09_recordatorios.sql. WhatsApp funciona desde ya.</p>`}
+    <section class="bloque"><h2>Por vencer y vencidos</h2>${l.length ? `<ul class="tareas avisos">${l.map(n => `<li><button type="button" class="av-quien" data-ficha="${n.id}">${cara(n)}<span><b>${esc(n.nombre)}</b><small>${queVence(n)}</small>${conAvisos ? ultimoAviso(n) : ""}</span></button><div class="par">${btnWa(n, "WhatsApp", "btn btn--linea btn--chico")}${conAvisos ? `<button type="button" class="btn btn--verde btn--chico" data-avisar="${n.id}">Avisar en su panel</button>` : ""}</div></li>`).join("")}</ul>` : `<p class="nada">Nadie está por vencer. Aquí aparecen 7 días antes de que termine su plan, o 2 días antes de que termine su prueba.</p>`}</section>
+    ${conAvisos ? `<section class="bloque"><h2>Lo que has enviado</h2>${recordatorios.length ? `<ul class="movs avisos-ya">${recordatorios.slice(0, 30).map(filaAviso).join("")}</ul>` : `<p class="nada">Cuando envíes un aviso, aquí ves si lo leyeron.</p>`}</section>` : ""}`;
+};
+
 let anterior = "";
 function pintar(navego) {
   const id = VISTAS[location.hash.slice(1)] ? location.hash.slice(1) : "resumen", v = $("#vista"), nueva = id !== anterior;
   v.innerHTML = VISTAS[id](); v.classList.toggle("sin-entrada", !nueva); anterior = id;
   $$("#nav a").forEach(a => a.getAttribute("href") === "#" + id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   const ap = negocios.filter(n => n.estado === "aprobar").length; $("#nav-n").hidden = !ap; $("#nav-n").textContent = ap;
+  const sa = conAvisos ? sinAvisar().length : 0; $("#nav-av").hidden = !sa; $("#nav-av").textContent = sa;
   if (nueva) { scrollTo(0, 0); const c = $("[data-cuenta]", v); if (c) contar(c, +c.dataset.cuenta); }
   if (navego === true) v.focus({ preventScroll: true });
 }
@@ -250,6 +299,8 @@ vista.addEventListener("click", (e) => {
   else if (d.mes) { mesVisto = d.mes; ventana = 0; if (anterior === "plata") { ventana = Math.ceil(((+d.mes.slice(0, 4) - +hoy.slice(0, 4)) * 12 + +d.mes.slice(5) - +hoy.slice(5, 7)) / 12); pintar(); $(`[data-mes="${d.mes}"]`)?.focus(); } else location.hash = "plata"; }
   else if (d.mover) { ventana = Math.min(0, ventana + Number(d.mover)); mesVisto = masMeses(hoy.slice(0, 7), ventana * 12); pintar(); $(`[data-mover="${d.mover}"]`)?.focus(); }
   else if (d.gasto) formGasto(gastos.find(g => g.id === d.gasto));
+  else if (d.avisar) formAviso(negocios.find(n => n.id === d.avisar));
+  else if (b.id === "avisar-todos") avisarTodos();
   else if (b.id === "gasto") formGasto();
   else if (b.id === "csv") descargar();
   else if (b.id === "calcular") ocupar(b, "Calculando…", calcular);
@@ -259,7 +310,7 @@ vista.addEventListener("click", (e) => {
 vista.addEventListener("input", (e) => { if (e.target.id === "busca") { busca = e.target.value; const p = e.target.selectionStart; pintar(); const i = $("#busca"); i.focus(); i.setSelectionRange(p, p); } });
 vista.addEventListener("change", (e) => { if (e.target.name === "qr" && e.target.files[0]) { $("#qr-ver").innerHTML = `<img src="${URL.createObjectURL(e.target.files[0])}" alt="QR nuevo">`; if (e.target.form.quitar) e.target.form.quitar.checked = false; } });
 vista.addEventListener("submit", (e) => {
-  e.preventDefault(); const f = e.target;
+  const f = e.target; if (f.id !== "f-pago") return; e.preventDefault();
   ocupar($("button:not([type])", f), "Guardando…", async () => {
     const cambios = { llave_pago: f.llave.value.trim() || null }, img = f.qr.files[0];
     if (img) {
@@ -297,7 +348,7 @@ function pintarFicha(id) {
     ${nuevo ? `<section class="revisar"><h3>Comprobante por revisar</h3>${/\.pdf(\?|$)/i.test(url) ? `<a class="btn btn--linea" href="${esc(url)}" target="_blank" rel="noopener">Abrir el PDF</a>` : `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Comprobante de pago. Ábrelo para verlo grande."></a>`}
       <p>${aPagar(n) ? `Debe ser por <b>${COP(aPagar(n))}</b>, ${porMeses(periodo(n.contaclub_meses))}${config.llave_pago ? ` a ${esc(config.llave_pago)}` : ""}. Confírmalo en tu banco antes de aprobar.` : "Asígnale un plan para poder aprobarlo."}</p>
       ${aPagar(n) ? `<button type="button" class="btn btn--naranja" data-hacer="mes">Aprobar pago</button>` : ""}</section>` : ""}
-    <div class="atajos">${btnWa(n, "WhatsApp")}<a class="btn btn--linea" href="Carta.html?aliado=${esc(n.id)}" target="_blank" rel="noopener">Ver su carta</a><button type="button" class="btn btn--linea" data-hacer="entrar">Entrar a su panel</button></div>
+    <div class="atajos">${btnWa(n, "WhatsApp")}<a class="btn btn--linea" href="Carta.html?aliado=${esc(n.id)}" target="_blank" rel="noopener">Ver su carta</a><button type="button" class="btn btn--linea" data-hacer="entrar">Entrar a su panel</button>${conAvisos ? `<button type="button" class="btn btn--linea" data-hacer="avisar">Avisar en su panel</button>` : ""}</div>
     <section><h3>Plan</h3>
       <label class="campo"><span class="oculto">Plan</span><select data-hacer="plan"><option value="">Sin plan</option>${planes.map(p => `<option value="${p.id}" ${p.id === n.contaclub_plan_id ? "selected" : ""}>${esc(p.nombre)}, ${precio(p)}</option>`).join("")}</select></label>
       <div class="linea"><div><b>Cuenta activa</b><small>${n.contaclub_activo === false ? "No puede usar su panel" : "Puede usar su panel"}</small></div><label class="suiche"><input type="checkbox" data-hacer="activo" aria-label="Cuenta activa" ${n.contaclub_activo === false ? "" : "checked"}><i></i></label></div>
@@ -307,6 +358,7 @@ function pintarFicha(id) {
       ${deben.map(c => `<div class="linea"><div><b>Debe ${COP(c.monto_cobro)}</b><small>Porcentaje de ${mesLargo(c.mes.slice(0, 7))}</small></div>${btnWa(n, "Cobrar", "btn btn--linea btn--chico", mensajeCobro(n, c))}</div>`).join("")}</section>
     ${conResumen ? `<section><h3>Lo que vende</h3><p class="grande">${COP(ventasMes(n, hoy.slice(0, 7)))}<small>este mes</small></p>${barras(meses, m => ventasMes(n, m), hoy.slice(0, 7))}</section>` : ""}
     <section><h3>Lo que te ha pagado</h3>${hist.length ? `<p class="grande">${COP(suma(hist, x => x.m))}<small>en total</small></p><ul class="movs">${hist.slice(0, 12).map(x => `<li><div><span><b>${x.c}</b><small>${fecha(x.f)}${x.d ? `, ${x.d}` : ""}</small></span><strong>${COP(x.m)}</strong></div></li>`).join("")}</ul>` : `<p class="nada">Todavía no tiene pagos registrados.</p>`}${ver && !nuevo ? `<a class="enlace" href="${esc(url)}" target="_blank" rel="noopener">Ver el último comprobante</a>` : ""}</section>
+    ${avisosDe(n).length ? `<section><h3>Avisos</h3><ul class="movs avisos-ya">${avisosDe(n).slice(0, 8).map(filaAviso).join("")}</ul></section>` : ""}
     <section><h3>Datos</h3><dl class="lista">${dato("Correo", n.mas.correo)}${dato("WhatsApp", n.whatsapp)}${dato("Se registró", n.mas.registrado && fecha(dia(n.mas.registrado)))}${dato("Última entrada", n.mas.ultimo_ingreso && fecha(dia(n.mas.ultimo_ingreso)))}${conResumen ? dato("Productos", String(n.mas.productos ?? 0)) : ""}${dato("Visitas a su carta", `${Number(v.visitas_30d || 0).toLocaleString("es-CO")} en 30 días`)}</dl></section>`;
 }
 ficha.addEventListener("click", (e) => {
@@ -314,7 +366,7 @@ ficha.addEventListener("click", (e) => {
   const b = e.target.closest("button[data-hacer]"), n = negocios.find(x => x.id === ficha.dataset.id); if (!b || !n) return;
   const cambiar = (c, t) => bien(supabase.from("aliados").update(c).eq("id", n.id), t);
   ({
-    mes: () => formPago(n),
+    mes: () => formPago(n), avisar: () => formAviso(n),
     prueba: () => { const hasta = masDias(n.contaclub_prueba_hasta > hoy ? n.contaclub_prueba_hasta : hoy, 7); confirmar(`¿Darle 7 días más a ${n.nombre}?`, `Tendrá todo el Premium abierto hasta el ${fecha(hasta)}, sin pagar.`, "Dar 7 días", () => cambiar({ contaclub_prueba_hasta: hasta, contaclub_activo: true }, "Prueba alargada")); },
     quitarimpl: () => confirmar(`¿Quitarle Costos a ${n.nombre}?`, "Solo lo verá si su plan es Premium. Los pagos ya registrados no se borran.", "Quitar", () => cambiar({ contaclub_implementacion_pagada: false }, "Costos quitado")),
     entrar: () => ocupar(b, "Generando…", () => entrar(n)),

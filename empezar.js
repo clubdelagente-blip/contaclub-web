@@ -1,6 +1,7 @@
 /* ============================================================
    ContaClub — asistente, en tres momentos con las mismas pantallas:
-   · Registro: solo qué negocio es. De ahí se pasa al panel, con 7 días gratis.
+   · Registro: qué negocio es y su marca. De ahí se pasa al panel, con 7 días
+     gratis. La marca se vuelve a abrir desde el panel (#marca).
    · Pago (#pago): elegir plan y pagar, durante la prueba o cuando termina.
    · Configurar: desde el Inicio del panel se abren los productos, el diseño,
      los cobros, las cuentas y el código QR.
@@ -14,6 +15,7 @@
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
 import { comprimirImagen } from 'https://elclubdelagente.com/imagen.js';
 import { TIPOS_NEGOCIO, tipoNegocio, esCostoDirecto } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
+import { leerColor, colorDeImagen } from 'https://elclubdelagente.com/colores.js?v=1';
 import { total, cada, periodo, periodosHtml } from './precios.js?v=1';
 import './negocios.js?v=1';
 
@@ -61,19 +63,19 @@ let cobro = null;                 // lo escrito en el paso de cobros, antes de g
 
 const tipo = () => tipoNegocio(tipoVisto || n.carta_tipo_negocio);
 const conCarta = () => probando || !plan || plan.nivel !== 1; // el Básico no trae carta pública
-let momento = "registro";         // registro, pago o configurar
+let momento = "registro";         // registro, editar (solo la marca), pago o configurar
 let probando = false;             // en los 7 días gratis, sin haber pagado
 let meses = 1;                     // cada cuánto quiere pagar
 let debePagar = false;            // en prueba, con la prueba terminada o sin activar
 const diasPrueba = () => Math.round((Date.parse(n.contaclub_prueba_hasta) - Date.parse(new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }))) / 864e5);
-const pasos = () => momento === "registro" ? [["negocio", "Negocio"]] : momento === "pago" ? [["pago", "Pago"]] : [
+const pasos = () => momento === "registro" ? [["negocio", "Negocio"], ["marca", "Tu marca"]] : momento === "editar" ? [["marca", "Tu marca"]] : momento === "pago" ? [["pago", "Pago"]] : [
   ["productos", tipo().familia === "servicio" ? "Servicios" : "Productos"],
   ...(conCarta() ? [["diseno", "Diseño"], ["cobros", "Cobros"]] : []), ["cuentas", "Cuentas"], ["listo", "Listo"],
 ];
 const vistos = () => { try { return JSON.parse(localStorage.getItem("cc_pasos_" + n.id)) || []; } catch { return []; } };
 const marcarVisto = (p) => { try { localStorage.setItem("cc_pasos_" + n.id, JSON.stringify([...new Set([...vistos(), p])])); } catch {} };
 const hecho = (p) => ({
-  pago: () => !debePagar || !!n.contaclub_implementacion_comprobante_url, negocio: () => !!n.carta_tipo_negocio, productos: () => productos.length > 0,
+  pago: () => !debePagar || !!n.contaclub_implementacion_comprobante_url, negocio: () => !!n.carta_tipo_negocio, marca: () => vistos().includes("marca"), productos: () => productos.length > 0,
   diseno: () => vistos().includes("diseno"), cobros: () => !!n.tienda_llave_pago || vistos().includes("cobros"), cuentas: () => vistos().includes("cuentas"), listo: () => false,
 }[p])();
 
@@ -81,7 +83,7 @@ const hecho = (p) => ({
 async function cargar() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) { location.replace("login.html"); return; }
-  const { data } = await supabase.from("aliados").select("id, nombre, imagen_url, contaclub_plan_id, contaclub_activo, contaclub_implementacion_pagada, contaclub_implementacion_comprobante_url, carta_tipo_negocio, carta_color, tienda_llave_pago, tienda_llave_qr_url, carta_domicilio_activo, carta_domicilio_valor, carta_domicilio_tiempo").eq("user_id", session.user.id).maybeSingle();
+  const { data } = await supabase.from("aliados").select("id, nombre, imagen_url, contaclub_plan_id, contaclub_activo, contaclub_implementacion_pagada, contaclub_implementacion_comprobante_url, carta_tipo_negocio, carta_color, carta_portada_url, carta_bienvenida_mensaje, whatsapp, instagram, direccion, tienda_llave_pago, tienda_llave_qr_url, carta_domicilio_activo, carta_domicilio_valor, carta_domicilio_tiempo").eq("user_id", session.user.id).maybeSingle();
   if (!data) { location.replace("login.html"); return; }
   n = data;
   const de = (tabla) => supabase.from(tabla).select("*").eq("negocio_id", n.id);
@@ -110,9 +112,9 @@ async function cargar() {
   probando = gratis && n.contaclub_activo && diasPrueba() + (n.contaclub_implementacion_comprobante_url ? 3 : 0) >= 0;
   debePagar = gratis || n.contaclub_activo === false;
   const pedido = location.hash.slice(1), abierta = n.contaclub_activo && (!gratis || probando);
-  momento = !n.carta_tipo_negocio ? "registro" : pedido === "pago" && debePagar ? "pago" : "configurar";
+  momento = !n.carta_tipo_negocio ? "registro" : pedido === "pago" && debePagar ? "pago" : pedido === "marca" ? "editar" : "configurar";
   // Sin la cuenta abierta no hay nada que configurar: el panel dice qué sigue.
-  if (momento === "configurar" && !abierta) { location.replace("dashboard.html"); return; }
+  if (["configurar", "editar"].includes(momento) && !abierta) { location.replace("dashboard.html"); return; }
   if (momento === "configurar") {
     // Las categorías con gastos anotados no se pueden quitar.
     const { data } = await supabase.from("negocio_gastos").select("categoria_id").eq("negocio_id", n.id);
@@ -218,8 +220,8 @@ seguir.onclick = () => ocupar(seguir, "Guardando…", async () => {
   if (await PANTALLAS[paso].guardar?.() === false) { pintarPie(); return; }
   avanzar();
 });
-// El registro y el pago terminan en el panel.
-const avanzar = () => { if (momento !== "configurar") location.href = "dashboard.html"; else ir(vecino(1)); };
+// El registro, la marca y el pago terminan en el panel.
+const avanzar = () => { const sigue = vecino(1); if (sigue) ir(sigue); else location.href = "dashboard.html"; };
 atras.onclick = () => { if (ocupado) return; if (paso === "pago") avanzar(); else ir(vecino(-1)); };
 $("#riel").onclick = (e) => { const b = e.target.closest("[data-ir]"); if (b && !ocupado && b.dataset.ir !== paso) ir(b.dataset.ir); };
 $("#salir").onclick = async () => {
@@ -245,6 +247,40 @@ const bajadaPrueba = () => probando && diasPrueba() >= 0 ? `Tu prueba va hasta e
 const estadoHtml = () => !debePagar
   ? `<div class="estado is-activa"><i></i><b>Tu cuenta está activa</b><span>Ya puedes recibir pedidos y registrar ventas.</span></div>`
   : `<div class="estado"><i></i><b>Estamos revisando tu pago</b><span>${probando ? "Mientras tanto sigues usando todo." : "Tu panel se abre apenas lo aprobemos."}</span></div>`;
+
+const usuarioIg = (t) => String(t ?? "").trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+
+/* ---------- Color de la marca: tocar uno, buscarlo o pegar su código ---------- */
+function coloresHtml() {
+  const color = (n.carta_color || tipo().color || "#095544").toLowerCase(), lista = [...new Set([tipo().color, ...COLORES].filter(Boolean).map(c => c.toLowerCase()))].slice(0, 9);
+  return `<fieldset class="marca-color"><legend class="rotulo">Color de tu marca</legend>
+    <div class="colores">${lista.map(c => muestra(c, c === color)).join("")}<label class="color color--otro" title="Buscar otro color"><input type="color" id="color-otro" aria-label="Buscar otro color" value="${esc(color)}"></label></div>
+    <label class="cod-color"><i></i><span>Código</span><input id="color-cod" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" value="${esc(color.toUpperCase())}" aria-describedby="color-pista"></label>
+    <small class="pista" id="color-pista">¿Ya tienes el código de tu color? Pégalo aquí.</small></fieldset>`;
+}
+const muestra = (c, puesto, t = `Color ${c}`) => `<label class="color" style="--c:${c}" title="${t}"><input class="oculto" type="radio" name="color" value="${c}" aria-label="${t}" ${puesto ? "checked" : ""}></label>`;
+function ponerColor(c, desde) {
+  colorVisto = c; $(".cod-color i").style.background = c;
+  $$("[name=color]", cuerpo).forEach(r => r.checked = r.value === c);
+  if (desde !== "codigo") $("#color-cod").value = c.toUpperCase();
+  if (desde !== "otro") $("#color-otro").value = c;
+  avisarColor(true); pintarTel();
+}
+function avisarColor(bien) { $(".cod-color").classList.toggle("is-mal", !bien); $("#color-pista").textContent = bien ? "¿Ya tienes el código de tu color? Pégalo aquí." : "Ese código no es de un color. Debe verse así: #0B3D2E"; }
+function coloresListos() {
+  $(".colores", cuerpo).onchange = (e) => { if (e.target.name === "color") ponerColor(e.target.value); };
+  $("#color-otro").oninput = (e) => ponerColor(e.target.value, "otro");
+  $("#color-cod").oninput = (e) => { const c = leerColor(e.target.value); if (c) ponerColor(c, "codigo"); else avisarColor(e.target.value.trim().replace("#", "").length < 6); };
+  $("#color-cod").onfocus = (e) => e.target.select();
+  $("#color-cod").onchange = (e) => { if (leerColor(e.target.value)) e.target.value = colorVisto.toUpperCase(); };
+  ponerColor($("#color-otro").value, "otro");
+}
+function revisarColor() { if (!leerColor($("#color-cod").value)) { avisarColor(false); $("#color-cod").focus(); throw new Error("Revisa el código del color. Debe verse así: #0B3D2E"); } }
+// El color del logo entra de primero y queda puesto: es lo que casi siempre se quiere.
+function proponerColor(c) {
+  $(".color.es-logo")?.remove(); $(".colores", cuerpo).insertAdjacentHTML("afterbegin", muestra(c, true, "El color de tu logo")); $(".colores .color").classList.add("es-logo");
+  ponerColor(c); $("#color-pista").textContent = "Lo tomamos de tu logo. Si no es el tuyo, elige otro o pega su código.";
+}
 
 const PANTALLAS = {
   /* ---------- Plan y pago ---------- */
@@ -316,33 +352,63 @@ const PANTALLAS = {
       <h1>¿Qué negocio tienes?</h1><p class="bajada">Con esto preparamos tu panel y tus cuentas.</p>
       <fieldset class="tipos"><legend class="oculto">Tipo de negocio</legend>${Object.entries(TIPOS_NEGOCIO).map(([id, t]) => `
         <label class="tipo" style="background-image:url(fotos/${FOTOS[id]}.webp)"><input class="oculto" type="radio" name="tipo" value="${id}" ${n.carta_tipo_negocio === id ? "checked" : ""}>${esc(t.nombre)}<i>${I.chulo}</i></label>`).join("")}</fieldset>
-      <div class="identidad">
-        <label class="foto-logo"><input class="oculto" type="file" accept="image/*" id="logo"><b id="logo-ver" style="${n.imagen_url ? `background-image:url(${esc(n.imagen_url)})` : ""}">${n.imagen_url ? "" : I.camara}</b>${n.imagen_url ? "Cambiar" : "Tu logo"}</label>
-        <label class="campo"><span>Nombre del negocio</span><input id="nombre" autocomplete="organization" maxlength="60" value="${esc(n.nombre)}"><small>El logo es opcional. Así te verán tus clientes.</small></label>
-      </div>`,
-    boton: () => "Abrir mi panel",
+      <label class="campo"><span>Nombre del negocio</span><input id="nombre" autocomplete="organization" maxlength="60" value="${esc(n.nombre)}"></label>`,
     listo() {
       $$("[name=tipo]", cuerpo).forEach(r => r.onchange = () => { tipoVisto = r.value; falla(""); pintarTel(); });
       $("#nombre").oninput = (e) => { nombreVisto = e.target.value; pintarTel(); };
-      $("#logo").onchange = (e) => {
-        const f = e.target.files?.[0]; if (!f) return;
-        this.logo = f; logoVisto = URL.createObjectURL(f);
-        $("#logo-ver").innerHTML = ""; $("#logo-ver").style.backgroundImage = `url(${logoVisto})`; pintarTel();
-      };
     },
     async guardar() {
       const t = $("[name=tipo]:checked", cuerpo)?.value, nombre = $("#nombre").value.trim();
       if (!t) throw new Error("Elige el tipo de negocio que más se parezca al tuyo.");
       if (!nombre) throw new Error("Escribe el nombre de tu negocio.");
       const cambios = { nombre }, cfg = TIPOS_NEGOCIO[t], antes = TIPOS_NEGOCIO[n.carta_tipo_negocio];
-      if (this.logo) { cambios.imagen_url = await subir(this.logo, "contaclub-perfil"); this.logo = null; }
       if (t !== n.carta_tipo_negocio) {
         cambios.carta_tipo_negocio = t;
         // Color y estilo sugeridos, sin pisar lo que la persona ya eligió.
-        if (!n.carta_color || n.carta_color === antes?.color || !antes) Object.assign(cambios, { carta_color: cfg.color, carta_aviso_color: cfg.color });
+        if (!n.carta_color || n.carta_color.toLowerCase() === antes?.color?.toLowerCase() || !antes) Object.assign(cambios, { carta_color: cfg.color, carta_aviso_color: cfg.color });
         if (!vistos().includes("diseno") && !productos.length) await guardarEstilo(cfg.estilo);
       }
       await guardar(cambios);
+    },
+  },
+
+  /* ---------- La marca: con esto se viste el panel ---------- */
+  marca: {
+    html: () => `
+      <h1>${momento === "editar" ? "Tu marca" : "Ponle tu marca"}</h1><p class="bajada">Tu panel y tu carta toman tu logo y tus colores. ${momento === "editar" ? "" : "Todo es opcional y lo puedes cambiar después."}</p>
+      <div class="vestir"><label class="vestir__fondo" id="portada-ver" style="${n.carta_portada_url ? `background-image:url('${esc(n.carta_portada_url)}')` : ""}"><input class="oculto" type="file" accept="image/*" id="portada"><span>${I.camara}<b>${n.carta_portada_url ? "Cambiar la foto" : "Foto de tu negocio"}</b></span></label>
+        <label class="vestir__logo"><input class="oculto" type="file" accept="image/*" id="logo"><b id="logo-ver" style="${n.imagen_url ? `background-image:url('${esc(n.imagen_url)}')` : ""}">${n.imagen_url ? "" : I.camara}</b><span>${n.imagen_url ? "Cambiar logo" : "Sube tu logo"}</span></label></div>
+      ${momento === "editar" ? `<label class="campo"><span>Nombre del negocio</span><input id="nombre" autocomplete="organization" maxlength="60" value="${esc(n.nombre)}"></label>` : ""}
+      ${coloresHtml()}
+      <label class="campo"><span>Mensaje de bienvenida</span><input id="m-frase" maxlength="120" autocomplete="off" placeholder="${esc({ comida: "Hamburguesas al carbón desde 2015", comercio: "Lo que buscas, cerca de ti", servicio: "Sal con la mejor versión de ti" }[tipo().familia] || "Lo que te hace diferente, en una frase")}" value="${esc(n.carta_bienvenida_mensaje)}"><small>Lo leen tus clientes al abrir tu carta.</small></label>
+      <div class="par-campos"><label class="campo"><span>WhatsApp</span><input id="m-wa" type="tel" autocomplete="tel" placeholder="300 123 4567" value="${esc(n.whatsapp)}"></label>
+        <label class="campo"><span>Instagram</span><input id="m-ig" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@tunegocio" value="${esc(usuarioIg(n.instagram))}"></label></div>
+      <label class="campo"><span>Dirección</span><input id="m-dir" maxlength="120" autocomplete="street-address" placeholder="Calle 8 # 6-20, Centro" value="${esc(n.direccion)}"></label>`,
+    boton: () => momento === "editar" ? "Guardar" : "Abrir mi panel",
+    listo() {
+      this.logo = this.portada = null;
+      if ($("#nombre")) $("#nombre").oninput = (e) => { nombreVisto = e.target.value; pintarTel(); };
+      const mostrar = (id, f) => { const u = URL.createObjectURL(f), v = $(id); v.style.backgroundImage = `url("${u}")`; return u; };
+      const foto = (e) => { const f = e.target.files?.[0]; if (f && !f.type.startsWith("image/")) { falla("Ese archivo no es una imagen. Sube una foto o un PNG."); return null; } return f; };
+      $("#logo").onchange = async (e) => {
+        const f = foto(e); if (!f) return;
+        this.logo = f; logoVisto = mostrar("#logo-ver", f); $("#logo-ver").innerHTML = ""; $(".vestir__logo span").textContent = "Cambiar logo"; pintarTel();
+        const c = await colorDeImagen(f); if (c && this.logo === f) proponerColor(c);
+      };
+      $("#portada").onchange = (e) => { const f = foto(e); if (!f) return; this.portada = f; mostrar("#portada-ver", f); $("#portada-ver").classList.add("is-llena"); $("#portada-ver b").textContent = "Cambiar la foto"; };
+      $("#portada-ver").classList.toggle("is-llena", !!n.carta_portada_url);
+      coloresListos();
+    },
+    async guardar() {
+      const texto = (id) => $(id).value.trim() || null, ig = usuarioIg(texto("#m-ig")), wa = texto("#m-wa"), nombre = $("#nombre")?.value.trim();
+      if (nombre === "") throw new Error("Escribe el nombre de tu negocio.");
+      if (ig && !/^[\w.]{1,30}$/.test(ig)) throw new Error("Revisa tu Instagram: escribe solo tu usuario, como @tunegocio.");
+      if (wa && wa.replace(/\D/g, "").length < 10) throw new Error("Revisa tu WhatsApp: debe tener 10 números.");
+      revisarColor();
+      const cambios = { carta_color: colorVisto, carta_aviso_color: colorVisto, carta_bienvenida_mensaje: texto("#m-frase"), whatsapp: wa, instagram: ig ? `https://instagram.com/${ig}` : null, direccion: texto("#m-dir"), ...(nombre && { nombre }) };
+      const [logo, portada] = await Promise.all([this.logo && subir(this.logo, "contaclub-perfil"), this.portada && subir(this.portada, "contaclub-portada")]);
+      if (logo) cambios.imagen_url = logo; if (portada) cambios.carta_portada_url = portada;
+      await guardar(cambios); this.logo = this.portada = null; marcarVisto("marca");
     },
   },
 
@@ -445,23 +511,19 @@ const PANTALLAS = {
   /* ---------- Cómo se ve ---------- */
   diseno: {
     html() {
-      const sug = tipo().estilo, estilo = n.carta_estilo || sug, color = (n.carta_color || tipo().color || "#095544");
-      const lista = [...new Set([tipo().color, ...COLORES].filter(Boolean))].slice(0, 9), propio = !lista.some(c => c.toLowerCase() === color.toLowerCase());
+      const sug = tipo().estilo, estilo = n.carta_estilo || sug;
       return `
       <h1>¿Cómo quieres que se vea?</h1><p class="bajada">Toca una opción y mírala en el celular.</p>
       ${estiloListo ? `<fieldset class="estilos"><legend class="oculto">Estilo</legend>${Object.entries(ESTILOS).map(([id, [t, d, svg]]) => `
         <label class="estilo"><input class="oculto" type="radio" name="estilo" value="${id}" ${id === estilo ? "checked" : ""}><svg viewBox="0 0 60 84" aria-hidden="true">${svg}</svg><b>${t}</b><small>${d}</small>${id === sug ? "<em>Va bien contigo</em>" : ""}</label>`).join("")}</fieldset>` : ""}
-      <fieldset><legend class="rotulo">Color de tu marca</legend><div class="colores">${lista.map(c => `<label class="color" style="--c:${c}"><input class="oculto" type="radio" name="color" value="${c}" aria-label="Color ${c}" ${c.toLowerCase() === color.toLowerCase() ? "checked" : ""}></label>`).join("")}
-        <label class="color color--otro" title="Otro color" style="--c:${esc(color)}"><input type="color" id="color-otro" aria-label="Elegir otro color" value="${esc(color)}"></label></div>${propio ? `<p class="pista">Estás usando un color propio.</p>` : ""}</fieldset>`;
+      ${coloresHtml()}`;
     },
     listo() {
-      colorVisto = n.carta_color || tipo().color;
       $$("[name=estilo]", cuerpo).forEach(r => r.onchange = () => { estiloVisto = r.value; pintarTel(); });
-      $$("[name=color]", cuerpo).forEach(r => r.onchange = () => { colorVisto = r.value; pintarTel(); });
-      $("#color-otro").oninput = (e) => { $$("[name=color]", cuerpo).forEach(r => r.checked = false); colorVisto = e.target.value; pintarTel(); };
-      pintarTel();
+      coloresListos();
     },
     async guardar() {
+      revisarColor();
       if (colorVisto !== n.carta_color) await guardar({ carta_color: colorVisto, carta_aviso_color: colorVisto });
       const e = $("[name=estilo]:checked", cuerpo)?.value; if (e) await guardarEstilo(e);
       marcarVisto("diseno");
