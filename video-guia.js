@@ -21,7 +21,7 @@ export function abrirVideo(paso) {
   const cual = celular.matches ? "cel" : "pc", dur = CAPITULOS.at(-1)[cual] + CAPITULOS.at(-1).dura[cual];
   const desde = CAPITULOS.find(c => c.paso === paso)?.[cual] || 0;
   caja = document.createElement("dialog"); caja.className = `vg vg--${cual}`; caja.setAttribute("aria-labelledby", "vg-t");
-  caja.innerHTML = `<header><div><h2 id="vg-t">Aprende a usar ContaClub</h2><p>${Math.round(dur / 60)} minutos. Puedes verlo por partes.</p></div><button type="button" class="vg__x" aria-label="Cerrar el video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  caja.innerHTML = `<header><div><h2 id="vg-t" tabindex="-1" autofocus>Aprende a usar ContaClub</h2><p>${Math.round(dur / 60)} minutos. Puedes verlo por partes.</p></div><button type="button" class="vg__x" aria-label="Cerrar el video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <div class="vg__cuerpo"><video controls playsinline preload="metadata" poster="video/guia-${cual}.webp?v=${VERSION}" src="video/guia-${cual}.mp4?v=${VERSION}"></video>
     <ol>${CAPITULOS.map((c) => `<li><button type="button" data-t="${c[cual]}"><i>${c.n || PUNTO}</i><span>${esc(c.titulo)}</span><small>${reloj(c[cual])}</small></button></li>`).join("")}</ol></div>
     <footer><button type="button" class="vg__listo">${paso ? "Volver a lo mío" : "Empezar a configurar"}</button></footer>`;
