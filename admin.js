@@ -35,7 +35,7 @@ const quieto = matchMedia("(prefers-reduced-motion: reduce)");
 
 let planes = [], negocios = [], pagos = [], cobros = [], gastos = [], config = {}, visitas = new Map();
 let conResumen = false, conGastos = false;   // false: falta correr supabase/05_admin.sql
-let hoy = dia(), filtro = "todos", busca = "", mesVisto = hoy.slice(0, 7), ventana = 0;
+let hoy = dia(), filtro = "todos", busca = "", mesVisto = hoy.slice(0, 7);
 
 /* ---------- Carga ---------- */
 async function iniciar() {
@@ -142,10 +142,12 @@ function movimientos() {
 const delMes = (l, m) => l.filter(x => x.f.startsWith(m)), entro = (l) => suma(l.filter(x => x.m > 0), x => x.m), salio = (l) => -suma(l.filter(x => x.m < 0), x => x.m);
 const pendientes = () => cobros.filter(c => c.estado === "pendiente" && Number(c.monto_cobro) > 0);
 const porCobrar = () => suma(negocios.filter(n => n.estado === "vencido" && fijo(n)), aPagar) + suma(pendientes(), c => c.monto_cobro);
-function barras(meses, valor, elegido, ir) {
+// "desde" es el primer mes con movimientos: antes no había nada que mostrar.
+function barras(meses, valor, elegido, ir, desde = "") {
   const v = meses.map(valor), tope = Math.max(1, ...v);
-  return `<ol class="barras">${meses.map((m, i) => { const d = `<i style="--h:${(v[i] / tope).toFixed(3)};--i:${i}"></i><span aria-hidden="true">${mesCorto(m)}</span><span class="oculto">${mesLargo(m)}: ${COP(v[i])}</span>`; return `<li class="${m === elegido ? "is-on" : ""}" title="${mesLargo(m)}: ${COP(v[i])}">${ir ? `<button type="button" data-mes="${m}" aria-pressed="${m === elegido}">${d}</button>` : `<div>${d}</div>`}</li>`; }).join("")}</ol>`;
+  return `<ol class="barras">${meses.map((m, i) => { const d = `<i style="--h:${(v[i] / tope).toFixed(3)};--i:${i}"></i><span aria-hidden="true">${mesCorto(m)}</span><span class="oculto">${mesLargo(m)}: ${COP(v[i])}</span>`; const real = m >= desde && m <= hoy.slice(0, 7); return `<li class="${m === elegido ? "is-on" : real ? "" : "is-vacio"}"${real ? ` title="${mesLargo(m)}: ${COP(v[i])}"` : ` aria-hidden="true"`}>${ir && real ? `<button type="button" data-mes="${m}" aria-pressed="${m === elegido}">${d}</button>` : `<div>${d}</div>`}</li>`; }).join("")}</ol>`;
 }
+const primerMes = (l) => l.reduce((a, x) => x.f.slice(0, 7) < a ? x.f.slice(0, 7) : a, hoy.slice(0, 7));
 const doce = (hasta) => Array.from({ length: 12 }, (_, i) => masMeses(hasta, i - 11));
 
 /* ---------- Vistas ---------- */
@@ -157,7 +159,7 @@ const VISTAS = {
     const tareas = porHacer(), cada = suma(gastos.filter(g => g.cada_mes && (!g.hasta || g.hasta >= hoy)), g => g.monto), ref = planes.find(p => p.activo && p.mensualidad && p.nivel !== 1) || planes.find(p => p.activo && p.mensualidad);
     const meta = cada && ref ? Math.ceil(cada / ref.mensualidad) : 0;
     return `<header class="cab"><div><h1>Resumen</h1><p>${mayus(fecha(hoy, { weekday: "long", day: "numeric", month: "long" }))}</p></div></header>
-    <section class="heroe"><div><h2>Entró en ${mesLargo(mes).split(" ")[0]}</h2><strong data-cuenta="${ent}">${COP(ent)}</strong><p>${antes ? `En ${mesLargo(masMeses(mes, -1)).split(" ")[0]} entraron ${COP(antes)}` : "Aquí se suma cada pago que apruebas"}</p></div>${barras(doce(mes), m => entro(delMes(l, m)), mes, true)}</section>
+    <section class="heroe"><div><h2>Entró en ${mesLargo(mes).split(" ")[0]}</h2><strong data-cuenta="${ent}">${COP(ent)}</strong><p>${antes ? `En ${mesLargo(masMeses(mes, -1)).split(" ")[0]} entraron ${COP(antes)}` : "Aquí se suma cada pago que apruebas"}</p></div>${barras(doce(mes), m => entro(delMes(l, m)), mes, true, primerMes(l))}</section>
     <div class="datos">
       <div><span>Mensualidades activas</span><strong>${COP(fijoMes)}</strong><small>Lo que entra cada mes si todos renuevan</small></div>
       <div><span>Negocios activos</span><strong>${activos.length}</strong><small>${prueban ? `Y ${prueban} en prueba gratis` : negocios.length === 1 ? "De 1 registrado" : `De ${negocios.length} registrados`}</small></div>
@@ -183,22 +185,25 @@ const VISTAS = {
   },
 
   plata() {
-    const fin = masMeses(hoy.slice(0, 7), ventana * 12), meses = doce(fin); if (!meses.includes(mesVisto)) mesVisto = fin;
-    const l = movimientos(), este = delMes(l, mesVisto), ent = entro(este), sal = salio(este), cat = (m, c) => suma(delMes(l, m).filter(x => x.c === c), x => x.m);
+    const l = movimientos(), desde = primerMes(l), actual = hoy.slice(0, 7); if (mesVisto < desde || mesVisto > actual) mesVisto = actual;
+    const anio = mesVisto.slice(0, 4), anios = Array.from({ length: +actual.slice(0, 4) - +desde.slice(0, 4) + 1 }, (_, i) => String(+desde.slice(0, 4) + i));
+    const meses = Array.from({ length: 12 }, (_, i) => `${anio}-${String(i + 1).padStart(2, "0")}`), reales = meses.filter(m => m >= desde && m <= actual);
+    const este = delMes(l, mesVisto), ent = entro(este), sal = salio(este), cat = (m, c) => suma(delMes(l, m).filter(x => x.c === c), x => x.m);
     const pend = pendientes();
     const fila = (m) => [cat(m, "Mensualidad"), cat(m, "Porcentaje de ventas"), cat(m, "Implementación"), entro(delMes(l, m)), salio(delMes(l, m))];
-    const conImpl = l.some(x => x.c === "Implementación"), conPorc = l.some(x => x.c === "Porcentaje de ventas"), fuera = (i) => (i === 1 && !conPorc) || (i === 2 && !conImpl); const filas = [...meses].reverse().map(m => [m, fila(m)]), total = filas.reduce((s, [, f]) => s.map((x, i) => x + f[i]), [0, 0, 0, 0, 0]);
+    const conImpl = l.some(x => x.c === "Implementación"), conPorc = l.some(x => x.c === "Porcentaje de ventas"), fuera = (i) => (i === 1 && !conPorc) || (i === 2 && !conImpl); const filas = [...reales].reverse().map(m => [m, fila(m)]), total = filas.reduce((s, [, f]) => s.map((x, i) => x + f[i]), [0, 0, 0, 0, 0]);
     return `<header class="cab"><div><h1>Ingresos</h1><p>Lo que entra y sale de ContaClub</p></div><div class="cab__btn"><button type="button" class="btn btn--linea" id="csv">Descargar Excel</button>${conGastos ? `<button type="button" class="btn btn--naranja" id="gasto">${I.mas}Anotar gasto</button>` : ""}</div></header>
     <section class="heroe"><div><h2>${mayus(mesLargo(mesVisto))}</h2><strong data-cuenta="${ent - sal}">${COP(ent - sal)}</strong><p>Entraron ${COP(ent)} y salieron ${COP(sal)}</p>
-      <div class="flechas"><button type="button" data-mover="-1" aria-label="Doce meses antes">${I.antes}</button><button type="button" data-mover="1" aria-label="Doce meses después" ${ventana >= 0 ? "disabled" : ""}>${I.ir}</button><span>${mesCorto(meses[0])} ${meses[0].slice(0, 4)} a ${mesCorto(fin)} ${fin.slice(0, 4)}</span></div></div>${barras(meses, m => entro(delMes(l, m)), mesVisto, true)}</section>
+      <p class="anio">En ${anio} entraron ${COP(total[3])} y quedaron ${COP(total[3] - total[4])}</p>
+      <div class="anios" role="group" aria-label="Año">${anios.map(a => `<button type="button" data-anio="${a}" aria-pressed="${a === anio}">${a}</button>`).join("")}</div></div>${barras(meses, m => entro(delMes(l, m)), mesVisto, true, desde)}</section>
     ${conGastos ? "" : `<p class="nota">Para anotar gastos de ContaClub falta correr supabase/05_admin.sql.</p>`}
     <div class="dos">
       <section class="bloque"><h2>Movimientos de ${mesLargo(mesVisto).split(" ")[0]}</h2>${este.length ? `<ul class="movs">${este.map(x => `<li><${x.g ? `button type="button" data-gasto="${x.g.id}"` : x.nid ? `button type="button" data-ficha="${x.nid}"` : "div"}><span><b>${esc(x.t)}</b><small>${fecha(x.f, { day: "numeric", month: "short" })}, ${x.c.toLowerCase()}${x.d ? ` de ${x.d}` : ""}</small></span><strong class="${x.m < 0 ? "sale" : ""}">${COP(x.m)}</strong></${x.g || x.nid ? "button" : "div"}></li>`).join("")}</ul>` : `<p class="nada">Sin movimientos este mes.</p>`}</section>
       ${pend.length ? `<section class="bloque"><h2>Cobros pendientes</h2>
         <ul class="tareas">${pend.map(c => { const n = negocios.find(x => x.id === c.negocio_id); return n ? `<li>${cara(n)}<div><b>${esc(n.nombre)}</b><small>${mayus(mesLargo(c.mes.slice(0, 7)))}: ${COP(c.monto_cobro)}</small></div><div class="par">${btnWa(n, "Cobrar", "btn btn--linea btn--chico", mensajeCobro(n, c))}<button type="button" class="btn btn--verde btn--chico" data-pagado="${c.id}">Ya pagó</button></div></li>` : ""; }).join("")}</ul></section>` : ""}
     </div>
-    <section class="bloque"><h2>Mes a mes</h2><div class="rueda" tabindex="0" role="region" aria-label="Tabla mes a mes"><table><thead><tr><th>Mes</th><th>Mensualidades</th>${conPorc ? "<th>% de ventas</th>" : ""}${conImpl ? "<th>Implementaciones</th>" : ""}<th>Entró</th><th>Salió</th><th>Quedó</th></tr></thead>
-      <tbody>${filas.map(([m, f]) => `<tr class="${m === mesVisto ? "is-on" : ""}"><th>${mayus(mesLargo(m))}</th>${f.map((x, i) => fuera(i) ? "" : `<td class="${x ? "" : "cero"}">${COP(x)}</td>`).join("")}<td><b>${COP(f[3] - f[4])}</b></td></tr>`).join("")}</tbody><tfoot><tr><th>Total</th>${total.map((x, i) => fuera(i) ? "" : `<td>${COP(x)}</td>`).join("")}<td>${COP(total[3] - total[4])}</td></tr></tfoot></table></div></section>`;
+    <section class="bloque"><h2>Mes a mes, ${anio}</h2><div class="rueda" tabindex="0" role="region" aria-label="Tabla mes a mes"><table><thead><tr><th>Mes</th><th>Mensualidades</th>${conPorc ? "<th>% de ventas</th>" : ""}${conImpl ? "<th>Implementaciones</th>" : ""}<th>Entró</th><th>Salió</th><th>Quedó</th></tr></thead>
+      <tbody>${filas.map(([m, f]) => `<tr class="${m === mesVisto ? "is-on" : ""}"><th>${mayus(mesLargo(m))}</th>${f.map((x, i) => fuera(i) ? "" : `<td class="${x ? "" : "cero"}">${COP(x)}</td>`).join("")}<td><b>${COP(f[3] - f[4])}</b></td></tr>`).join("")}</tbody><tfoot><tr><th>Total ${anio}</th>${total.map((x, i) => fuera(i) ? "" : `<td>${COP(x)}</td>`).join("")}<td>${COP(total[3] - total[4])}</td></tr></tfoot></table></div></section>`;
   },
 
   planes: () => `<header class="cab"><div><h1>Planes</h1><p>Lo que ven los clientes en la página</p></div><div class="cab__btn"><button type="button" class="btn btn--naranja" data-plan="">${I.mas}Crear plan</button></div></header>
@@ -296,8 +301,8 @@ vista.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.ficha) abrirFicha(d.ficha);
   else if (d.filtro) { filtro = d.filtro; pintar(); $(`[data-filtro="${filtro}"]`).focus(); }
-  else if (d.mes) { mesVisto = d.mes; ventana = 0; if (anterior === "plata") { ventana = Math.ceil(((+d.mes.slice(0, 4) - +hoy.slice(0, 4)) * 12 + +d.mes.slice(5) - +hoy.slice(5, 7)) / 12); pintar(); $(`[data-mes="${d.mes}"]`)?.focus(); } else location.hash = "plata"; }
-  else if (d.mover) { ventana = Math.min(0, ventana + Number(d.mover)); mesVisto = masMeses(hoy.slice(0, 7), ventana * 12); pintar(); $(`[data-mover="${d.mover}"]`)?.focus(); }
+  else if (d.mes) { mesVisto = d.mes; if (anterior === "plata") { pintar(); $(`[data-mes="${d.mes}"]`)?.focus(); } else location.hash = "plata"; }
+  else if (d.anio) { mesVisto = d.anio === hoy.slice(0, 4) ? hoy.slice(0, 7) : `${d.anio}-12`; pintar(); $(`[data-anio="${d.anio}"]`)?.focus(); }
   else if (d.gasto) formGasto(gastos.find(g => g.id === d.gasto));
   else if (d.avisar) formAviso(negocios.find(n => n.id === d.avisar));
   else if (b.id === "avisar-todos") avisarTodos();
