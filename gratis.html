@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0B3D2E">
 <!-- Página para anuncios: la que debe salir en Google es la portada. -->
 <meta name="robots" content="noindex">
-<meta property="og:title" content="Tus clientes piden solos. Tú ves cuánto ganaste.">
+<meta property="og:title" content="Se antojan, piden y tú ves cuánto ganaste.">
 <meta property="og:description" content="Carta con QR, pedidos y cuentas en un solo lugar. 7 días gratis, sin tarjeta.">
 <meta property="og:image" content="https://contaclub.online/marca/compartir.png">
 <meta property="og:url" content="https://contaclub.online/gratis">
@@ -18,98 +18,101 @@
 <link rel="apple-touch-icon" href="/marca/icono-apple.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@800&family=Host+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@800&family=Host+Grotesk:wght@500;600;700&family=Covered+By+Your+Grace&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="landing.css?v=8">
-<link rel="stylesheet" href="gratis.css?v=1">
+<link rel="stylesheet" href="gratis.css?v=2">
 </head>
 <body>
 <main>
-<section class="g-hero">
-  <div class="ancho g-hero__fila">
-    <div class="g-hero__texto">
-      <span class="logo"><svg class="logo__iso" viewBox="0 0 64 64" aria-hidden="true"><path class="iso-c" d="M54 20a10 10 0 0 0-10-10H20a10 10 0 0 0-10 10v24a10 10 0 0 0 10 10h24a10 10 0 0 0 10-10"/><rect class="iso-p" x="25" y="25" width="14" height="14" rx="4"/></svg>ContaClub</span>
-      <h1 id="titulo">Tus clientes piden solos. Tú ves cuánto ganaste.</h1>
-      <p id="bajada">Una carta o catálogo con código QR que recibe pedidos y lleva tus cuentas.</p>
-      <a class="btn btn--naranja g-cta" id="cta" href="registro.html">Probar 7 días gratis</a>
-      <small>Sin tarjeta. Entras a todo desde hoy.</small>
-    </div>
-    <div class="demo g-demo">
-      <div class="tel" id="tel"><div class="tel__pantalla">
-        <i class="tel__isla"></i>
-        <div class="feed" id="feed" tabindex="0" role="region" aria-label="Carta de ejemplo, desliza para ver los productos"></div>
-        <div class="feed__arriba"><span class="feed__logo" id="logo"></span><div class="feed__cats" id="cats"></div></div>
-        <div class="feed__pedido" id="pedido" aria-live="polite"><span></span><strong></strong></div>
-      </div></div>
-      <p class="g-pista">Tócala y deslízala. Así la ve tu cliente.</p>
-    </div>
+<!-- 1. El celular, vivo -->
+<section class="h" id="h">
+  <div class="h__fondo" id="h-fondo" aria-hidden="true"></div>
+  <span class="logo h__logo"><svg class="logo__iso" viewBox="0 0 64 64" aria-hidden="true"><path class="iso-c" d="M54 20a10 10 0 0 0-10-10H20a10 10 0 0 0-10 10v24a10 10 0 0 0 10 10h24a10 10 0 0 0 10-10"/><rect class="iso-p" x="25" y="25" width="14" height="14" rx="4"/></svg>ContaClub</span>
+  <div class="h__cels">
+    <div class="tel h__lado h__lado--a" aria-hidden="true"><div class="tel__pantalla" id="h-a"></div></div>
+    <div class="tel h__lado h__lado--b" aria-hidden="true"><div class="tel__pantalla" id="h-b"></div></div>
+    <div class="tel h__tel" id="h-tel"><div class="tel__pantalla">
+      <i class="tel__isla"></i><div class="h__pila" id="h-pila"></div>
+      <div class="h__marca"><span id="h-logo"></span><b id="h-nombre"></b></div>
+      <div class="h__prod"><div><strong id="h-prod"></strong><span id="h-precio"></span></div><button type="button" id="h-elegir" aria-label="Agregar este producto">Agregar</button></div>
+    </div></div>
+    <div class="aviso" id="h-aviso" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div><b>Pedido nuevo</b><small></small></div><strong></strong></div>
+  </div>
+  <div class="h__texto">
+    <h1 id="titulo">Se antojan, piden y tú ves cuánto ganaste.</h1>
+    <p id="bajada">Tu carta o catálogo con QR, tus pedidos y tus cuentas. Todo en el celular.</p>
+    <a class="btn btn--naranja g-cta" id="cta" href="registro.html">Probar 7 días gratis</a>
   </div>
 </section>
 
-<section class="g-tipos">
-  <div class="ancho">
-    <h2>¿Qué negocio tienes?</h2>
-    <div class="tipos" id="tipos" role="group" aria-label="Cambiar el ejemplo"></div>
+<!-- 2. El dolor -->
+<section class="acto dolor" id="dolor" data-pasos="11" data-paso="0"><div class="acto__fijo">
+  <div class="capa d1"><div class="capa__txt"><p class="hora">Sábado, 8:14 p. m.</p><h2 id="d1-t"></h2></div><ul class="noti" id="noti"></ul></div>
+  <div class="capa d2"><div class="capa__txt"><p class="hora">9:30 p. m.</p><h2 id="d2-t"></h2></div><div class="papel" id="papel"></div><p class="remate" id="d2-r"></p></div>
+  <div class="capa d3"><div class="capa__txt"><p class="hora">11:40 p. m. Cierras.</p><h2>Vendiste <b class="num" id="d3-n">$0</b></h2></div><ul class="resta" id="resta"></ul><p class="remate remate--g">¿Y cuánto te quedó?<br><span>No sabes.</span></p></div>
+</div></section>
+
+<section class="cuantas"><div class="ancho">
+  <h2 id="hr-t">¿Cuántas veces al día te preguntan cuánto vale?</h2>
+  <div class="cuantas__n"><output id="hr-n" for="hr">20</output><span>veces al día</span></div>
+  <input type="range" id="hr" min="5" max="80" step="5" value="20" aria-label="Veces al día que te preguntan un precio">
+  <p class="cuantas__r">Se te van <b id="hr-h"></b> al mes escribiendo lo mismo.</p>
+  <small>A 2 minutos por respuesta, 26 días de trabajo.</small>
+</div></section>
+
+<!-- 3. El giro: el punto naranja de la marca llena la pantalla -->
+<section class="acto giro" id="giro" data-pasos="3" data-paso="0"><div class="acto__fijo"><i class="giro__p" id="giro-p"></i><h2><span>El mismo sábado.</span><span>Con ContaClub.</span></h2></div></section>
+
+<!-- 4. La solución, en un solo celular -->
+<section class="acto sol" id="sol" data-pasos="5" data-paso="0"><div class="acto__fijo">
+  <div class="sol__txt" id="sol-txt"></div>
+  <div class="tel sol__tel"><div class="tel__pantalla"><i class="tel__isla"></i><div id="sol-p"></div></div></div>
+  <div class="sol__pts" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+</div></section>
+
+<!-- 5. Con su nombre -->
+<section class="tuyo" id="tuyo"><div class="ancho tuyo__fila">
+  <div class="tuyo__txt"><h2>Ahora ponle tu nombre.</h2><p>Escríbelo y mira cómo queda.</p>
+    <label class="visualmente" for="tu-nombre">Nombre de tu negocio</label><input id="tu-nombre" type="text" maxlength="28" placeholder="Nombre de tu negocio" autocomplete="organization" enterkeyhint="done">
+    <div class="tipos" id="tipos" role="group" aria-label="Qué negocio tienes"></div>
+  </div>
+  <div class="tuyo__cel"><div class="tel" id="tu-tel"><div class="tel__pantalla"><i class="tel__isla"></i><div class="vit" id="vit"></div></div></div></div>
+  <div class="tuyo__cta"><a class="btn btn--naranja g-cta" id="tu-cta" href="registro.html">Quiero la mía</a><small>7 días gratis, sin tarjeta.</small></div>
+</div></section>
+
+<!-- 6. Lo demás -->
+<section class="mas" id="mas"><div class="ancho"><h2>Y mientras vendes, esto pasa solo.</h2></div>
+  <div class="mas__riel" tabindex="0" role="region" aria-label="Más cosas que hace ContaClub">
+    <article class="mas__c mas__c--pico"><div class="pico" id="pico" aria-hidden="true"></div><h3>Sabes a qué hora se llena</h3><p>Para llamar refuerzos a tiempo y no pagar horas muertas.</p></article>
+    <article class="mas__c mas__c--inv"><div class="inv" aria-hidden="true"><p><span id="inv-a"></span><b>18</b></p><i style="--a:72"></i><p><span id="inv-b"></span><b class="poco">Quedan 2</b></p><i class="poco" style="--a:9"></i></div><h3>Te avisa antes de que se acabe</h3><p>Lo que se agota deja de poder pedirse.</p></article>
+    <article class="mas__c mas__c--dis"><div class="dis" aria-hidden="true"><img id="dis-a" alt="" loading="lazy"><img id="dis-b" alt="" loading="lazy"><img id="dis-c" alt="" loading="lazy"></div><h3>Se ve como tu marca</h3><p>Tu logo, tus colores y cuatro diseños para escoger.</p></article>
+    <article class="mas__c mas__c--plata"><div class="llave" aria-hidden="true"><span>Tu cliente</span><i></i><span>Tu cuenta</span></div><h3>La plata te llega directo</h3><p>A tu llave o en efectivo. No tocamos ni un peso de tus ventas.</p></article>
   </div>
 </section>
 
-<section class="g-suena">
-  <div class="ancho">
-    <h2>¿Te suena?</h2>
-    <ul id="suena"></ul>
-    <p>Eso es lo que ContaClub te quita de encima.</p>
-  </div>
-</section>
+<!-- 7. El precio -->
+<section class="pre" id="precio"><div class="ancho">
+  <h2>Hoy pagas <b>$0</b></h2>
+  <ol class="dias"><li><b>Hoy</b><span>Entras con todo abierto.</span></li><li><b>Esta semana</b><span>Montas todo y recibes pedidos de verdad.</span></li><li><b>Día 7</b><span>Decides. Si no sigues, no se cobra nada.</span></li></ol>
+  <p class="pre__dia" id="pre-dia" hidden></p>
+  <ul id="planes" hidden></ul>
+  <p class="pre__pie">Valor fijo al mes, sin comisión por tus ventas. Pagas desde tu banco y cancelas cuando quieras.</p>
+</div></section>
 
-<section class="g-pasa">
-  <div class="ancho">
-    <h2>Un pedido, de principio a fin.</h2>
-    <ol>
-      <li><h3>Tu cliente escanea y elige</h3><p>Ve fotos, precios y opciones. No descarga nada.</p></li>
-      <li><h3>A ti te llega el pedido</h3><p>Suena en tu celular, con todo lo que pidió.</p><div class="g-ficha" id="f-pedido"></div></li>
-      <li><h3>La venta queda en tus cuentas</h3><p>Sin cuadernos. Abres el panel y ahí está.</p>
-        <div class="g-cuenta"><p><span>Vendiste hoy</span><b>$420.000</b></p><p><span id="f-directo">Gastaste</span><b>– $165.000</b></p><p class="es-queda"><span>Te quedó</span><b>$255.000</b></p></div><small>Cifras de ejemplo.</small></li>
-    </ol>
-  </div>
-</section>
+<section class="g-dudas"><div class="ancho"><h2>Antes de empezar</h2><div class="preguntas">
+  <details><summary>¿Y si no sé de tecnología?</summary><p>Te llevamos una pregunta a la vez, y cada paso tiene un video corto que muestra dónde tocar. Puedes parar y seguir después.</p></details>
+  <details><summary>¿Tengo que dar una tarjeta?</summary><p>No. Creas tu cuenta y entras. Si al final de los 7 días no sigues, tu carta queda en pausa y no se te cobra nada.</p></details>
+  <details><summary>¿Mis clientes deben descargar una app?</summary><p>No. Apuntan la cámara al código y abre en su navegador.</p></details>
+  <details><summary>¿La plata de mis ventas pasa por ustedes?</summary><p>No. Tus clientes te pagan directo a ti.</p></details>
+</div></div></section>
 
-<section class="g-facil">
-  <div class="ancho g-facil__fila">
-    <div><h2>Lo montas tú, desde el celular.</h2>
-      <ol class="g-pasos"><li>Dices qué negocio tienes.</li><li>Subes tus productos, uno por uno o pegando la lista.</li><li>Escoges cómo se ve e imprimes tu código.</li></ol>
-      <a class="btn btn--naranja g-cta" href="registro.html">Empezar ahora</a></div>
-    <div class="tel g-real" aria-hidden="true"><div class="tel__pantalla"><img src="marca/asistente.webp" alt="" loading="lazy" width="804" height="1732"></div></div>
-  </div>
-</section>
-
-<section class="g-precio" id="precio">
-  <div class="ancho">
-    <h2>Primero pruébalo. Después decides.</h2>
-    <p>Un valor fijo al mes. No cobramos comisión por tus ventas.</p>
-    <ul id="planes" hidden></ul>
-    <p class="g-precio__medios">Pagas desde tu banco, a una llave. Cancelas cuando quieras.</p>
-  </div>
-</section>
-
-<section class="g-dudas">
-  <div class="ancho">
-    <h2>Lo que más preguntan</h2>
-    <div class="preguntas">
-      <details><summary>¿Tengo que dar una tarjeta?</summary><p>No. Creas tu cuenta con tu correo y entras. Si al final de los 7 días no sigues, tu carta queda en pausa y no se te cobra nada.</p></details>
-      <details><summary>¿Y si no sé de tecnología?</summary><p>Cada paso tiene un video corto que muestra dónde tocar. Puedes dejarlo a medias y seguir después.</p></details>
-      <details><summary>¿La plata de mis ventas pasa por ustedes?</summary><p>No. Tus clientes te pagan directo a tu llave o en efectivo. Nosotros no tocamos tu dinero.</p></details>
-      <details><summary>¿Mis clientes deben descargar una app?</summary><p>No. Apuntan la cámara al código y la carta abre en su navegador.</p></details>
-    </div>
-  </div>
-</section>
-
-<section class="g-cierre" id="cierre">
-  <div class="ancho"><h2>Tu próximo pedido puede llegar por aquí.</h2><a class="btn btn--naranja g-cta" href="registro.html">Probar 7 días gratis</a><small>Sin tarjeta.</small></div>
-</section>
+<!-- 8. El cierre -->
+<section class="fin" id="cierre"><div class="fin__f" id="fin-f" aria-hidden="true"></div><div class="ancho"><h2>Mañana te van a volver a preguntar cuánto vale.</h2><p id="fin-r">Que responda tu carta.</p><a class="btn btn--naranja g-cta" id="fin-cta" href="registro.html">Probar 7 días gratis</a><small>Sin tarjeta. Entras hoy mismo.</small></div></section>
 </main>
 <footer class="pie"><div class="ancho pie__fila"><span>ContaClub, de El Club de la Gente S.A.S. BIC</span><span><a href="https://elclubdelagente.com/Privacidad.html">Política de datos</a><a href="login.html">Ya tengo cuenta</a></span></div></footer>
-<div class="g-barra" id="barra"><a class="btn btn--naranja" href="registro.html">Probar 7 días gratis</a></div>
+<div class="g-barra" id="barra"><div class="g-barra__v" aria-hidden="true"><small>Ventas de ejemplo</small><b id="caja">$0</b><em id="mas-uno"></em></div><a class="btn btn--naranja" href="registro.html">Probar gratis</a></div>
 <script src="medir.js?v=1"></script>
 <script src="negocios.js?v=2"></script>
-<script src="gratis.js?v=1"></script>
+<script src="gratis.js?v=2"></script>
 </body>
 </html>

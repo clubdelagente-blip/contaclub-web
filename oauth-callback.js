@@ -35,7 +35,8 @@ async function continuarConSesion(session) {
   const { data: yaExiste } = await supabase.from("perfiles").select("id, rol").eq("id", userId).maybeSingle();
 
   if (!yaExiste) {
-    const nombreGoogle = session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.email?.split("@")[0] || "Mi negocio";
+    let escrito = ""; try { escrito = localStorage.getItem("contaclub_nombre") || ""; } catch {}
+    const nombreGoogle = escrito || session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.email?.split("@")[0] || "Mi negocio";
     const planId = leerPlanElegido();
     const { error: perfilError } = await supabase.from("perfiles").insert({ id: userId, rol: "aliado", nombre: nombreGoogle });
     const { error: aliadoError } = await supabase.from("aliados").insert({

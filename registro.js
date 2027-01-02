@@ -13,6 +13,9 @@ import { calcularActivoInicial } from './activacion.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 
+// El nombre que escribió en la página de ventas llega puesto.
+try { const n = localStorage.getItem("contaclub_nombre"); if (n && !$("#reg-nombre").value) $("#reg-nombre").value = n; } catch {}
+
 const googleWrap = $("#google-btn-wrap");
 if (googleWrap && enApp) { googleWrap.hidden = true; $(".o").hidden = true; }
 else if (googleWrap) {
