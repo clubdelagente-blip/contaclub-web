@@ -1,6 +1,7 @@
 # El video que enseña a usar ContaClub
 
 - `guia-<negocio>-<cual>.mp4`: una guía por clase de negocio (`restaurante`, `helados`, `tienda`, `servicio`), grabada con la pantalla del computador (`pc`) y la del celular (`cel`). `video-guia.js` decide cuál ve cada quien.
+- `guia-pc.webp` y `guia-cel.webp`: la portada, igual para todas.
 - `capitulos.js`: en qué minuto empieza cada capítulo de cada guía.
 - `fuente/`: con qué se hizo. Se graba manejando la plataforma de verdad con negocios inventados, sin tocar la base de datos.
 

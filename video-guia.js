@@ -27,7 +27,7 @@ export function abrirVideo(paso, tipo) {
   const cual = celular.matches ? "cel" : "pc"; let guia = guiaDe(tipo), v, botones;
   caja = document.createElement("dialog"); caja.className = `vg vg--${cual}`; caja.setAttribute("aria-labelledby", "vg-t");
   caja.innerHTML = `<header><div><h2 id="vg-t" tabindex="-1" autofocus>Aprende a usar ContaClub</h2><p></p></div><button type="button" class="vg__x" aria-label="Cerrar el video"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-    <div class="vg__tipos" role="group" aria-label="Ejemplo según tu negocio">${Object.entries(NOMBRES).map(([k, t]) => `<button type="button" data-guia="${k}">${t}</button>`).join("")}</div>
+    <div class="vg__tipos" role="group" aria-label="Ejemplo según tu negocio">${Object.entries(NOMBRES).sort(([a], [b]) => (b === guia) - (a === guia)).map(([k, t]) => `<button type="button" data-guia="${k}">${t}</button>`).join("")}</div>
     <div class="vg__cuerpo"></div>
     <footer><button type="button" class="vg__listo">${paso ? "Volver a lo mío" : "Empezar a configurar"}</button></footer>`;
   const ir = (t) => { v.currentTime = t; v.play().catch(() => {}); };
@@ -35,7 +35,7 @@ export function abrirVideo(paso, tipo) {
     const caps = GUIAS[guia], ult = caps.at(-1), archivo = `video/guia-${guia}-${cual}`;
     v?.pause(); caja.querySelector("header p").textContent = `${Math.round((ult[cual] + ult.dura[cual]) / 60)} minutos. Puedes verlo por partes.`;
     caja.querySelectorAll("[data-guia]").forEach(b => b.setAttribute("aria-pressed", b.dataset.guia === guia));
-    caja.querySelector(".vg__cuerpo").innerHTML = `<video controls playsinline preload="metadata" poster="${archivo}.webp?v=${VERSION}" src="${archivo}.mp4?v=${VERSION}"></video>
+    caja.querySelector(".vg__cuerpo").innerHTML = `<video controls playsinline preload="metadata" poster="video/guia-${cual}.webp" src="${archivo}.mp4?v=${VERSION}"></video>
       <ol>${caps.map((c) => `<li><button type="button" data-t="${c[cual]}"><i>${c.n || PUNTO}</i><span>${esc(c.titulo)}</span><small>${reloj(c[cual])}</small></button></li>`).join("")}</ol>`;
     v = caja.querySelector("video"); botones = [...caja.querySelectorAll("[data-t]")];
     botones.forEach(b => b.onclick = () => ir(Number(b.dataset.t)));
