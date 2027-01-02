@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@800&family=Host+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="landing.css?v=6">
+<link rel="stylesheet" href="landing.css?v=7">
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
@@ -164,7 +164,18 @@
   <div class="ancho">
     <h2 data-entra>Menos libreta, menos enredos.</h2>
 
-    <div class="fila" data-entra>
+    <div class="fila" id="visitas" data-entra>
+      <div class="fila__texto"><h3>Sabes a qué hora te buscan más</h3><p>Mira cuántas visitas tiene tu carta cada día, cuáles son tus horas pico y qué es lo que más se vende.</p>
+        <p>Así decides a qué hora poner más gente, cuándo lanzar una promoción y qué tener listo.</p><p class="fila__plan">Viene en Pro y Premium.</p></div>
+      <div class="lamina lamina--horas" aria-hidden="true"><div class="hoja">
+        <header><b>Visitas a tu carta</b></header>
+        <div class="visitas"><div><strong>46</strong><small>Hoy</small></div><div><strong>312</strong><small>Esta semana</small></div><div><strong>1.180</strong><small>Este mes</small></div></div>
+        <ol class="horas"><li style="--h:22%;--n:0"><i></i><span>11</span></li><li style="--h:48%;--n:1"><i></i><span>12</span></li><li style="--h:64%;--n:2"><i></i><span>1</span></li><li style="--h:41%;--n:3"><i></i><span>2</span></li><li style="--h:24%;--n:4"><i></i><span>3</span></li><li style="--h:20%;--n:5"><i></i><span>4</span></li><li style="--h:34%;--n:6"><i></i><span>5</span></li><li style="--h:58%;--n:7"><i></i><span>6</span></li><li class="pico" style="--h:100%;--n:8"><i></i><span>7</span></li><li style="--h:83%;--n:9"><i></i><span>8</span></li><li style="--h:46%;--n:10"><i></i><span>9</span></li><li style="--h:18%;--n:11"><i></i><span>10</span></li></ol>
+        <footer><span>Tu hora pico</span><strong>7 a 8 p. m.</strong></footer>
+      </div></div>
+    </div>
+
+    <div class="fila fila--inv" data-entra>
       <div class="fila__texto"><h3>La mesa suma sola</h3><p>Cada quien pide desde su celular y paga lo suyo, o uno invita a todos. Tú ves la cuenta completa y cobras con un toque.</p></div>
       <div class="lamina lamina--mesa" aria-hidden="true"><div class="hoja">
         <header><b>Mesa 4</b><span>3 personas</span></header>
@@ -175,7 +186,7 @@
       </div></div>
     </div>
 
-    <div class="fila fila--inv" data-entra>
+    <div class="fila" data-entra>
       <div class="fila__texto"><h3>La plata te llega directo</h3><p>El cliente paga a tu propia llave o en efectivo. Nosotros no tocamos tu dinero.</p></div>
       <div class="lamina lamina--pago"><div class="medios">
         <span><img src="marca/pagos/nequi.svg" alt="Nequi" style="height:30px"></span><span><img src="marca/pagos/bancolombia.svg" alt="Bancolombia" style="height:44px"></span><span><img src="marca/pagos/bre-b.png" alt="Bre-B" style="height:30px"></span><span class="medios__ef"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M5.5 9.5v5M18.5 9.5v5"/></svg>Efectivo</span>
@@ -183,7 +194,7 @@
       <div class="recibo" aria-hidden="true"><small>Pago de la Mesa 4</small><strong>$60.000</strong><span>Directo a tu llave</span></div></div>
     </div>
 
-    <div class="fila" data-entra>
+    <div class="fila fila--inv" data-entra>
       <div class="fila__texto"><h3>Inventario al día</h3><p>Cada venta descuenta. Te avisa antes de que algo se acabe, y lo agotado deja de poder pedirse.</p></div>
       <div class="lamina lamina--stock" aria-hidden="true"><div class="hoja"><header><b>Inventario</b><span>Hoy</span></header>
         <ul><li><img src="fotos/chaqueta.webp" alt=""><div><b>Chaqueta bomber</b><i style="--de:90%;--a:62%"></i></div><span>18</span></li>
@@ -191,7 +202,7 @@
         <li class="agota"><img src="fotos/tejido.webp" alt=""><div><b>Ruana tejida</b><i style="--de:25%;--a:0%"></i></div><span>Agotado</span></li></ul></div></div>
     </div>
 
-    <div class="fila fila--inv" data-entra>
+    <div class="fila" data-entra>
       <div class="fila__texto"><h3>Clientes que vuelven</h3><p>Suman sellos con su número de WhatsApp. El premio lo pones tú.</p></div>
       <div class="lamina lamina--sellos" aria-hidden="true"><div class="tarjeta"><header><b>Café Origen</b><span>7 de 10</span></header><div class="sellos__fila" id="sellos"></div><p>A la décima compra, un postre gratis</p></div></div>
     </div>
