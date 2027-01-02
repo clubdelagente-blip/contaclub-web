@@ -18,7 +18,9 @@ import { comprimirImagen } from 'https://elclubdelagente.com/imagen.js';
 import { TIPOS_NEGOCIO, tipoNegocio, esCostoDirecto, extrasDe } from 'https://elclubdelagente.com/negocio-tipos.js?v=3';
 import { leerColor, colorDeImagen } from 'https://elclubdelagente.com/colores.js?v=1';
 import { total, cada, periodo, periodosHtml } from './precios.js?v=1';
-import './negocios.js?v=1';
+import { editarVariantes } from 'https://elclubdelagente.com/variantes.js?v=1';
+import { elegirVideo } from 'https://elclubdelagente.com/video-subir.js?v=1';
+import './negocios.js?v=2';
 import { abrirVideo, hayVideo } from './video-guia.js?v=1';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -64,6 +66,7 @@ let modoLista = false, categoriaElegida = "";
 let conGastos = new Set();
 let gastosElegidos = null, ingresosElegidos = null;
 let catsElegidas = null;          // categorías marcadas, antes de guardar
+let hayVideos = false, hayVariantes = false; // si la base ya tiene esas columnas
 let extraNuevo = null;            // grupo de toppings que se está armando
 let extrasProducto = null;        // ids de los grupos que lleva el próximo producto
 let cobro = null;                 // lo escrito en el paso de cobros, antes de guardar
@@ -99,7 +102,7 @@ async function cargar() {
   if (!data) { location.replace("login.html"); return; }
   n = data;
   const de = (tabla) => supabase.from(tabla).select("*").eq("negocio_id", n.id);
-  const [v, pb, e, pl, cf, pr, me, cg, ci, gr, op, pg] = await Promise.all([
+  const [v, pb, e, pl, cf, pr, me, cg, ci, gr, op, pg, vid, va] = await Promise.all([
     // Estas tres columnas salen de migraciones: si faltan, lo demás sigue.
     supabase.from("aliados").select("contaclub_pagado_hasta").eq("id", n.id).maybeSingle(),
     supabase.from("aliados").select("contaclub_prueba_hasta, contaclub_meses").eq("id", n.id).maybeSingle(),
@@ -108,7 +111,9 @@ async function cargar() {
     supabase.from("contaclub_config").select("*").eq("id", true).maybeSingle(),
     de("negocio_carta_productos").order("orden"), de("negocio_mesas").order("orden"), de("negocio_categorias_gasto"), de("negocio_categorias_ingreso"),
     de("negocio_carta_grupos_mod").order("orden"), de("negocio_carta_opciones_mod").order("orden"), de("negocio_carta_producto_grupos"),
+    supabase.from("negocio_carta_productos").select("video_url").limit(1), supabase.from("negocio_carta_productos").select("variantes").limit(1),
   ]);
+  hayVideos = !vid.error; hayVariantes = !va.error;
   // Cuenta que ya había pagado y se venció: es una renovación.
   if (n.contaclub_activo === false && n.contaclub_plan_id && v.data?.contaclub_pagado_hasta) { location.replace("pagar-implementacion.html"); return; }
   estiloListo = !e.error && !!e.data; n.carta_estilo = e.data?.carta_estilo || null;
@@ -166,11 +171,12 @@ async function guardarEstilo(estilo) {
   n.carta_estilo = estilo;
   if (estiloListo) await supabase.from("aliados").update({ carta_estilo: estilo }).eq("id", n.id);
 }
-async function subir(file, nombre) {
-  const f = file.type.startsWith("image/") ? await comprimirImagen(file) : file;
+// Las fotos de producto van grandes: en la carta ocupan toda la pantalla.
+async function subir(file, nombre, calidad) {
+  const f = file.type.startsWith("image/") ? await comprimirImagen(file, calidad) : file, mudo = /-mudo\./.test(file.name) ? "-mudo" : "";
   const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
-  const ruta = `${nombre}-${n.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-  const { error } = await supabase.storage.from("contenido").upload(ruta, f, { upsert: true });
+  const ruta = `${nombre}-${n.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}${mudo}.${ext}`;
+  const { error } = await supabase.storage.from("contenido").upload(ruta, f, { upsert: true, contentType: f.type });
   if (error) { console.error(error); throw new Error("No pudimos subir el archivo. Intenta de nuevo."); }
   return supabase.storage.from("contenido").getPublicUrl(ruta).data.publicUrl;
 }
@@ -469,7 +475,7 @@ const PANTALLAS = {
       ${extraNuevo ? `<label class="campo"><span>Nombre del grupo</span><input id="x-nombre" maxlength="40" autocomplete="off" placeholder="${esc(x.grupo)}" value="${esc(extraNuevo.nombre)}"></label>
         <span class="rotulo" id="r-cu">¿Cuántos puede escoger el cliente?</span>
         <div class="modos" role="group" aria-labelledby="r-cu"><button type="button" data-tipo="multiple" aria-pressed="${extraNuevo.tipo !== "unica"}">Los que quiera</button><button type="button" data-tipo="unica" aria-pressed="${extraNuevo.tipo === "unica"}">Solo uno</button></div>
-        <span class="rotulo">Opciones</span><p class="pista">Toca las que tengas o escribe las tuyas. Si no cobras más por una, deja el precio vacío.</p>
+        <span class="rotulo">Opciones</span><p class="pista">Toca las que tengas o escribe las tuyas. Si no cobras más por una, deja el precio vacío. La foto es opcional, pero se antoja más.</p>
         <div class="fichas" id="x-sug" role="group" aria-label="Sugerencias"></div><div id="x-filas"></div>
         <button type="button" class="btn btn--linea" id="x-otra">${I.mas}Escribir otra</button>
         <button type="button" class="btn btn--verde btn--ancho" id="x-guardar" style="margin-top:14px">Guardar ${esc(extraNuevo.nombre || "grupo")}</button>`
@@ -491,10 +497,11 @@ const PANTALLAS = {
       const vivo = () => { g.pregunta = igual(g.nombre, x.grupo) ? x.pregunta : null; $("#x-guardar").textContent = `Guardar ${g.nombre.trim() || "grupo"}`; pintarPie(); pintarTel(); };
       const filas = (foco) => {
         $("#x-sug").innerHTML = igual(g.nombre, x.grupo) ? x.sugeridas.filter(s => !g.opciones.some(o => igual(o.nombre, s))).map(s => `<button type="button" class="ficha ficha--nueva" data-sug="${esc(s)}">${I.mas.replace("<svg", '<svg width="15"')}${esc(s)}</button>`).join("") : "";
-        $("#x-filas").innerHTML = g.opciones.map((o, i) => `<div class="op-fila"><input data-op="${i}" maxlength="50" autocomplete="off" aria-label="Nombre de la opción" placeholder="${esc(x.opcion)}" value="${esc(o.nombre)}"><input data-pr="${i}" data-plata inputmode="numeric" autocomplete="off" aria-label="Precio extra de ${esc(o.nombre || "la opción")}" placeholder="Precio" value="${o.precio ? Number(o.precio).toLocaleString("es-CO") : ""}"><button type="button" data-fuera="${i}" aria-label="Quitar ${esc(o.nombre || "opción")}">${I.quitar}</button></div>`).join("");
+        $("#x-filas").innerHTML = g.opciones.map((o, i) => `<div class="op-fila"><label class="op-foto${o.foto ? " is-llena" : ""}" style="${o.foto ? `background-image:url(${o.foto})` : ""}"><input class="oculto" type="file" accept="image/*" data-of="${i}" aria-label="Foto de ${esc(o.nombre || "la opción")}">${I.camara}</label><input data-op="${i}" maxlength="50" autocomplete="off" aria-label="Nombre de la opción" placeholder="${esc(x.opcion)}" value="${esc(o.nombre)}"><input data-pr="${i}" data-plata inputmode="numeric" autocomplete="off" aria-label="Precio extra de ${esc(o.nombre || "la opción")}" placeholder="Precio" value="${o.precio ? Number(o.precio).toLocaleString("es-CO") : ""}"><button type="button" data-fuera="${i}" aria-label="Quitar ${esc(o.nombre || "opción")}">${I.quitar}</button></div>`).join("");
         $$("[data-sug]", cuerpo).forEach(b => b.onclick = () => { g.opciones.push({ nombre: b.dataset.sug, precio: 0 }); filas(); });
         $$("[data-op]", cuerpo).forEach(e => e.oninput = () => { g.opciones[e.dataset.op].nombre = e.value; vivo(); });
         $$("[data-pr]", cuerpo).forEach(e => e.oninput = () => { g.opciones[e.dataset.pr].precio = numero(e.value); vivo(); });
+        $$("[data-of]", cuerpo).forEach(e => e.onchange = () => { const f = e.files?.[0]; if (!f) return; const o = g.opciones[e.dataset.of]; o.archivo = f; o.foto = URL.createObjectURL(f); filas(); });
         $$("[data-fuera]", cuerpo).forEach(b => b.onclick = () => { g.opciones.splice(Number(b.dataset.fuera), 1); filas(); });
         if (foco) $$("[data-op]", cuerpo).at(-1).focus();
         vivo();
@@ -509,10 +516,11 @@ const PANTALLAS = {
       const g = extraNuevo, lista = g.opciones.filter(o => o.nombre.trim()), nombre = g.nombre.trim();
       if (!nombre) throw new Error("Escribe el nombre del grupo.");
       if (!lista.length) throw new Error("Agrega al menos una opción.");
+      const fotos = await Promise.all(lista.map(o => o.archivo ? subir(o.archivo, "carta-opcion", { maxDim: 900, calidad: .86 }) : null));
       const mal = (e) => { console.error(e); throw new Error("No pudimos guardarlo. Intenta de nuevo."); };
       const { data: creado, error } = await supabase.from("negocio_carta_grupos_mod").insert({ negocio_id: n.id, nombre, tipo: g.tipo, pregunta: g.pregunta || null, orden: grupos.reduce((m, y) => Math.max(m, (y.orden ?? 0) + 1), 0) }).select().single();
       if (error || !creado) mal(error);
-      const { data, error: e2 } = await supabase.from("negocio_carta_opciones_mod").insert(lista.map((o, i) => ({ negocio_id: n.id, grupo_id: creado.id, nombre: o.nombre.trim(), precio_adicional: o.precio || 0, orden: i }))).select();
+      const { data, error: e2 } = await supabase.from("negocio_carta_opciones_mod").insert(lista.map((o, i) => ({ negocio_id: n.id, grupo_id: creado.id, nombre: o.nombre.trim(), precio_adicional: o.precio || 0, orden: i, imagen_url: fotos[i] }))).select();
       // Un grupo sin opciones no sirve: se deshace para poder intentar otra vez.
       if (e2 || !data?.length) { await supabase.from("negocio_carta_grupos_mod").delete().eq("id", creado.id); mal(e2); }
       grupos.push(creado); opciones.push(...data); extraNuevo = null; aviso(`${nombre}, listo`);
@@ -538,12 +546,12 @@ const PANTALLAS = {
         <p class="leida" id="leida" aria-live="polite"></p>${conExtras}
         <button type="button" class="btn btn--verde btn--ancho" id="agregar">Agregar la lista</button>`
       : `
-        <div class="rapido"><label class="foto-prod" id="foto-ver"><input class="oculto" type="file" accept="image/*" id="foto">${I.camara}Foto</label>
+        <div class="rapido"><div><label class="foto-prod" id="foto-ver"><input class="oculto" type="file" accept="image/*" id="foto">${I.camara}Foto</label>${hayVideos ? `<label class="video-prod" id="video-ver"><input class="oculto" type="file" accept="video/*" id="video">${I.play}<span>Video</span></label>` : ""}</div>
           <div><label class="campo"><span>Nombre</span><input id="p-nombre" maxlength="90" autocomplete="off" placeholder="${esc(pista[0])}"></label>
           <label class="campo"><span>Precio</span><input id="p-precio" data-plata inputmode="numeric" autocomplete="off" placeholder="${pista[1]}"></label></div></div>
         <label class="campo"><span>Descripción (opcional)</span><input id="p-desc" maxlength="180" autocomplete="off"></label>
         <span class="rotulo" id="r-cat">Categoría</span>
-        <div class="fichas" role="group" aria-labelledby="r-cat" style="margin-bottom:20px">${cats.map(c => `<button type="button" class="ficha" data-cat="${esc(c)}" aria-pressed="${c === categoriaElegida}">${esc(c)}</button>`).join("")}<button type="button" class="ficha ficha--nueva" id="cat-nueva">${cats.length ? "Otra" : "Crear una"}</button></div>${conExtras}
+        <div class="fichas" role="group" aria-labelledby="r-cat" style="margin-bottom:20px">${cats.map(c => `<button type="button" class="ficha" data-cat="${esc(c)}" aria-pressed="${c === categoriaElegida}">${esc(c)}</button>`).join("")}<button type="button" class="ficha ficha--nueva" id="cat-nueva">${cats.length ? "Otra" : "Crear una"}</button></div>${hayVariantes && tipo().familia === "comercio" ? `<label class="si-no"><input type="checkbox" id="p-var"><span><b>Viene en tallas o colores</b><small>El cliente escoge la suya y las unidades se descuentan solas.</small></span></label><div id="p-variantes" hidden></div>` : ""}${conExtras}
         <button type="button" class="btn btn--verde btn--ancho" id="agregar">Agregar ${v.cosa}</button>`}
       <ul class="ya" id="ya"></ul>`;
     },
@@ -566,14 +574,22 @@ const PANTALLAS = {
         });
         return;
       }
-      const vivo = () => { const nombre = $("#p-nombre").value.trim(), precio = numero($("#p-precio").value); borrador = nombre || precio || this.fotoVer ? [{ nombre: nombre || "Nombre", precio, imagen_url: this.fotoVer }] : null; pintarTel(); };
-      this.fotoVer = null;
+      const vivo = () => { const nombre = $("#p-nombre").value.trim(), precio = numero($("#p-precio").value); borrador = nombre || precio || this.fotoVer ? [{ nombre: nombre || "Nombre", precio, imagen_url: this.fotoVer, video_url: this.videoVer }] : null; pintarTel(); };
+      this.fotoVer = this.videoVer = this.video = this.variantes = null;
       $("#p-nombre").oninput = vivo; $("#p-precio").addEventListener("input", () => setTimeout(vivo));
       $("#foto").onchange = (e) => {
         const f = e.target.files?.[0]; if (!f) return;
         this.foto = f; this.fotoVer = URL.createObjectURL(f);
         $("#foto-ver").classList.add("is-lleno"); $("#foto-ver").style.backgroundImage = `url(${this.fotoVer})`; vivo();
       };
+      const video = $("#video"); if (video) video.onchange = async (e) => {
+        const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+        const r = await elegirVideo(f); if (!r || !video.isConnected) return;
+        this.video = r.video; this.videoVer = URL.createObjectURL(r.video);
+        if (r.portada) { this.foto = r.portada; this.fotoVer = URL.createObjectURL(r.portada); $("#foto-ver").classList.add("is-lleno"); $("#foto-ver").style.backgroundImage = `url(${this.fotoVer})`; }
+        $("#video-ver").classList.add("is-listo"); $("#video-ver span").textContent = "Listo"; vivo();
+      };
+      const conVar = $("#p-var"); if (conVar) conVar.onchange = () => { $("#p-variantes").hidden = !conVar.checked; this.variantes ||= editarVariantes($("#p-variantes"), null); };
       const fichas = () => $$("[data-cat]", cuerpo).forEach(b => b.onclick = () => {
         categoriaElegida = categoriaElegida === b.dataset.cat ? "" : b.dataset.cat;
         $$("[data-cat]", cuerpo).forEach(x => x.setAttribute("aria-pressed", x.dataset.cat === categoriaElegida));
@@ -591,14 +607,16 @@ const PANTALLAS = {
       const nombre = $("#p-nombre").value.trim(), precio = numero($("#p-precio").value);
       if (!nombre) throw new Error("Escribe el nombre.");
       if (!precio) throw new Error("Escribe el precio.");
-      const imagen_url = this.foto ? await subir(this.foto, "carta-producto") : null;
-      await this.insertar([{ nombre, precio, categoria: categoriaElegida || null, descripcion: $("#p-desc").value.trim() || null, imagen_url }]);
+      const variantes = $("#p-var")?.checked ? this.variantes.leer() : null;
+      if (variantes && !variantes.length) throw new Error("Escribe cuántas tienes de cada talla o color.");
+      const [imagen_url, video_url] = await Promise.all([this.foto ? subir(this.foto, "carta-producto", { maxDim: 2560, calidad: .88 }) : null, this.video ? subir(this.video, "carta-video") : null]);
+      await this.insertar([{ nombre, precio, ...(video_url ? { video_url } : {}), ...(variantes ? { variantes } : {}), categoria: categoriaElegida || null, descripcion: $("#p-desc").value.trim() || null, imagen_url }]);
       pintar(); if (!movil.matches) $("#p-nombre").focus();
     },
     async insertar(lista) {
       const base = productos.reduce((m, p) => Math.max(m, (p.orden ?? 0) + 1), 0);
       const { data, error } = await supabase.from("negocio_carta_productos").insert(lista.map((p, i) => ({
-        negocio_id: n.id, nombre: p.nombre, precio: p.precio, categoria: p.categoria || null, descripcion: p.descripcion || null, imagen_url: p.imagen_url || null, disponible: true, orden: base + i,
+        negocio_id: n.id, nombre: p.nombre, precio: p.precio, categoria: p.categoria || null, descripcion: p.descripcion || null, imagen_url: p.imagen_url || null, disponible: true, orden: base + i, ...(p.video_url ? { video_url: p.video_url } : {}), ...(p.variantes ? { variantes: p.variantes } : {}),
       }))).select();
       if (error || !data?.length) { console.error(error); throw new Error("No pudimos guardarlo. Intenta de nuevo."); }
       productos.push(...data); borrador = null;
@@ -817,7 +835,7 @@ function enPantalla() {
   const propios = [...vivos.map((p, i) => ({ ...p, k: "b" + i })), ...[...productos].reverse().map(p => ({ ...p, k: "p" + p.id }))];
   if (propios.length) return propios.slice(0, 6);
   const t = tipoVisto || n.carta_tipo_negocio, demo = t === "tienda" ? EJEMPLO_TIENDA : window.NEGOCIOS.find(x => x.id === EJEMPLOS[t])?.productos;
-  if (demo) return demo.map(p => ({ nombre: p.nombre, precio: p.precio, imagen_url: `fotos/${p.foto}.webp`, k: t + p.foto }));
+  if (demo) return demo.map(p => ({ nombre: p.nombre, precio: p.precio, imagen_url: `fotos/${p.foto}.webp`, video_url: p.video && `videos/${p.video}.mp4`, k: t + p.foto }));
   // Antes de saber qué vende: un poco de todo.
   return ["hamburguesa", "chaqueta", "capuchino", "corte"].map(f => ({ k: "x" + f, imagen_url: `fotos/${f}.webp` }));
 }
@@ -846,16 +864,25 @@ function pintarTel() {
     el.classList.toggle("fantasma", !p.nombre); $(".prod__f", el).textContent = p.imagen_url ? "" : (p.nombre || "").charAt(0).toUpperCase();
     el.classList.toggle("es-centro", i === foco);
     $(".prod__f", el).style.backgroundImage = p.imagen_url ? `url("${p.imagen_url}")` : "";
+    moverVideo($(".prod__f", el), p, i === foco, estilo);
     $("b", el).textContent = p.nombre || ""; $("span", el).textContent = p.precio ? COP(p.precio) : "";
   });
   pintarEscena();
+}
+// El producto que está al frente muestra su video; los demás, la foto.
+function moverVideo(caja, p, alFrente, estilo) {
+  let v = $("video", caja); const va = !!p.video_url && !quieto.matches && navigator.connection?.saveData !== true && (alFrente || estilo === "vitrina");
+  if (!va) { v?.remove(); return; }
+  if (v && v.dataset.de === p.video_url) return;
+  v?.remove(); v = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, autoplay: true, src: p.video_url }); v.dataset.de = p.video_url;
+  v.onplaying = () => v.classList.add("is-on"); caja.append(v); v.play().catch(() => {});
 }
 // Reels y Carrusel avanzan solos, como si alguien los deslizara.
 setInterval(() => {
   if (!n || document.hidden || quieto.matches || !["reels", "carrusel"].includes($("#pantalla").dataset.estilo) || borrador) return;
   const total = piezas.size; if (total < 2) return;
   foco = (foco + 1) % total; pintarTel();
-}, 2600);
+}, 3800);
 
 function capa(clave, html) { if (escenaCapa === clave) return; escenaCapa = clave; $("#t-capa").innerHTML = html; }
 function pintarEscena() {
@@ -868,8 +895,8 @@ function pintarEscena() {
   } else if (paso === "categorias" && catsElegidas?.length) {
     capa("cats" + catsElegidas.join("|"), `<div class="hojita" ${escenaCapa.startsWith("cats") ? 'style="animation:none"' : ""}><h3>Tu ${esc(tipo().voz.carta.toLowerCase())}</h3>${catsElegidas.slice(0, 7).map(c => `<p><b>${esc(c)}</b><span>›</span></p>`).join("")}</div>`);
   } else if (paso === "extras") {
-    const g = extraNuevo || (grupos.length ? { ...grupos.at(-1), opciones: opciones.filter(o => o.grupo_id === grupos.at(-1).id).map(o => ({ nombre: o.nombre, precio: o.precio_adicional })) } : null), lista = g?.opciones.filter(o => o.nombre.trim()) || [];
-    capa("ext" + JSON.stringify([g?.nombre, g?.tipo, lista]), lista.length ? `<div class="hojita" ${escenaCapa.startsWith("ext[") && $(".hojita") ? 'style="animation:none"' : ""}><h3>${esc(g.pregunta || g.nombre || "Elige")}</h3>${lista.slice(0, 7).map((o, i) => `<p class="op"><span><i class="${g.tipo === "unica" ? "uno" : ""}${i ? "" : " is-on"}"></i>${esc(o.nombre)}</span><b>${Number(o.precio) ? "+" + COP(o.precio) : "Incluido"}</b></p>`).join("")}</div>` : "");
+    const g = extraNuevo || (grupos.length ? { ...grupos.at(-1), opciones: opciones.filter(o => o.grupo_id === grupos.at(-1).id).map(o => ({ nombre: o.nombre, precio: o.precio_adicional, foto: o.imagen_url })) } : null), lista = g?.opciones.filter(o => o.nombre.trim()) || [];
+    capa("ext" + JSON.stringify([g?.nombre, g?.tipo, lista]), lista.length ? `<div class="hojita" ${escenaCapa.startsWith("ext[") && $(".hojita") ? 'style="animation:none"' : ""}><h3>${esc(g.pregunta || g.nombre || "Elige")}</h3>${lista.slice(0, 7).map((o, i) => `<p class="op"><span><i class="${g.tipo === "unica" ? "uno" : ""}${i ? "" : " is-on"}"></i>${o.foto ? `<img src="${esc(o.foto)}" alt="">` : ""}${esc(o.nombre)}</span><b>${Number(o.precio) ? "+" + COP(o.precio) : "Incluido"}</b></p>`).join("")}</div>` : "");
   } else if (paso === "cuentas") {
     const t = tipo(), [d, f] = { comida: [35, 37], comercio: [58, 22], servicio: [45, 30] }[t.familia] || [40, 32], r = 100 - d - f;
     capa("cuentas" + t.familia, `<div class="reparto"><small>Ejemplo: si vendes</small><strong>$1.000.000</strong><ul>

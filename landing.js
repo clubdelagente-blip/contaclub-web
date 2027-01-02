@@ -31,9 +31,18 @@
     chat: "M4 5h16v11H10l-4.5 4v-4H4z", compartir: "M4 12v7h16v-7M12 15V4M8 7.5L12 4l4 3.5",
   };
   const ico = (n) => `<svg viewBox="0 0 24 24"><path d="${ICO[n]}"/></svg>`;
+  // El video va encima de la foto y solo se descarga cuando le toca verse.
+  const conVideo = !quieto && navigator.connection?.saveData !== true;
+  const videoHtml = (p) => p.video && conVideo ? `<video data-video="videos/${p.video}.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>` : "";
+  function mover(raiz, si) {
+    const v = raiz?.querySelector("video[data-video]"); if (!v) return;
+    if (!si) { v.pause(); return; }
+    if (!v.getAttribute("src")) { v.muted = true; v.src = v.dataset.video; v.onplaying = () => v.classList.add("is-on"); }
+    v.play().catch(() => {});
+  }
   const productoHtml = (p, demo, i) => `
     <article class="plato">
-      <img src="fotos/${p.foto}.webp" alt="${demo ? p.nombre : ""}"${i ? ' loading="lazy"' : ""}>
+      <img src="fotos/${p.foto}.webp" alt="${demo ? p.nombre : ""}"${i ? ' loading="lazy"' : ""}>${videoHtml(p)}
       <div class="plato__info">${demo ? `<button type="button" class="elegir" aria-label="Elegir ${p.nombre}">Elegir</button>` : `<b class="elegir">Elegir</b>`}
         <span>${COP(p.precio)}</span><strong>${p.nombre}</strong><small>${p.detalle}</small></div>
       <div class="acciones">${demo ? `<button type="button" aria-pressed="false" aria-label="Me gusta ${p.nombre}">${ico("corazon")}</button>` : `<span>${ico("corazon")}</span>`}<span aria-hidden="true">${ico("chat")}</span><span aria-hidden="true">${ico("compartir")}</span></div>
@@ -71,6 +80,7 @@
   const fondos = [...$("fondos").children], rubros = [...$("rubros").children];
   const cargar = (k) => { const n = casos[k % casos.length]; fondos[k % casos.length].style.backgroundImage ||= `url(fotos/${n.fondo}.webp)`; new Image().src = `fotos/${n.productos[0].foto}.webp`; };
   const filaHtml = (p, lugar, estado, nuevo) => `<li class="${nuevo ? "nuevo" : ""}"><img src="fotos/${p.foto}.webp" alt=""><div><b>${lugar}</b><small>${estado}</small></div><span>${COP(p.precio)}</span></li>`;
+  let pausado = false, visible = true;
   function montar(k) {
     const n = casos[k], [p, q, r] = n.productos;
     const otro = (x) => n.lugar.startsWith("Mesa") ? `Mesa ${x}` : "Para recoger";
@@ -78,6 +88,7 @@
     fondos.forEach((f, i) => f.classList.toggle("is-on", i === k));
     rubros.forEach((f, i) => f.classList.toggle("is-on", i === k));
     $("c-plato").innerHTML = productoHtml(p) + arribaHtml(n);
+    mover($("c-plato"), visible);
     $("c-fondo").style.backgroundImage = `url(fotos/${n.fondo}.webp)`;
     $("c-lugar").textContent = `${n.lugar}, ${COP(p.precio)}`;
     $("p-nombre").textContent = n.nombre;
@@ -88,7 +99,6 @@
     const n = casos[k], p = n.productos[0], lista = $("p-lista");
     lista.insertAdjacentHTML("afterbegin", filaHtml(p, n.lugar, "Nuevo pedido", true));
   }
-  let pausado = false, visible = true;
   const poner = (n) => { escena.dataset.paso = n; };
   async function tramo(ms) {
     for (let t = 0; t < ms; t += 100) { await espera(100); while (pausado || !visible || document.hidden) await espera(200); }
@@ -111,10 +121,10 @@
   if (quieto) { llegar(0); $("p-total").textContent = COP(base[0] + casos[0].productos[0].precio); }
   else {
     poner(1);
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(escena);
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; mover($("c-plato"), visible && !pausado); }).observe(escena);
     setTimeout(viaje, 900);
     $("pausa").addEventListener("click", (e) => {
-      pausado = !pausado;
+      pausado = !pausado; mover($("c-plato"), !pausado);
       e.currentTarget.setAttribute("aria-label", pausado ? "Reanudar animación" : "Pausar animación");
       e.currentTarget.querySelector("path").setAttribute("d", pausado ? "M8 5.5v13l10-6.5z" : "M9 6v12M15 6v12");
     });
@@ -122,7 +132,8 @@
 
   /* ---------- Carta que se prueba ---------- */
   const feed = $("feed"), cats = $("feed-cats"), tel = $("tel-demo"), demo = tel.parentElement, barra = $("feed-pedido");
-  let cuenta = [], vigia;
+  let cuenta = [], vigia, demoALaVista = false;
+  new IntersectionObserver(([e]) => { demoALaVista = e.isIntersecting; mover(feed.querySelector(".is-vista"), demoALaVista); }, { threshold: .15 }).observe(feed);
   function pintarPedido() {
     const on = cuenta.length > 0;
     barra.classList.toggle("is-on", on); tel.classList.toggle("con-pedido", on);
@@ -141,7 +152,7 @@
     const platos = [...feed.children];
     vigia?.disconnect();
     vigia = new IntersectionObserver((es) => es.forEach((e) => {
-      e.target.classList.toggle("is-vista", e.isIntersecting);
+      e.target.classList.toggle("is-vista", e.isIntersecting); mover(e.target, e.isIntersecting && demoALaVista);
       if (!e.isIntersecting) return;
       const b = cats.children[platos.indexOf(e.target)];
       [...cats.children].forEach((c) => c.setAttribute("aria-current", c === b));
