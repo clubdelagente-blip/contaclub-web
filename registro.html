@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@800&family=Host+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="empezar.css?v=5">
+<link rel="stylesheet" href="empezar.css?v=6">
 </head>
 <body>
 <div class="asis acceso">
@@ -30,15 +30,17 @@
         <label class="campo"><span>Contraseña</span><input id="reg-pass" type="password" autocomplete="new-password" minlength="6" placeholder="Mínimo 6 caracteres" required></label>
         <button type="submit" class="btn btn--naranja btn--ancho" id="reg-btn">Crear mi cuenta</button>
       </form>
+      <p class="legal">Al crear la cuenta aceptas la <a href="https://elclubdelagente.com/Privacidad.html" target="_blank" rel="noopener">política de datos</a>.</p>
       <p class="otra">¿Ya tienes cuenta? <a href="login.html">Inicia sesión</a></p>
       </div>
-      <div id="reg-exito" hidden><h1>Revisa tu correo</h1><p class="bajada">Te enviamos un enlace para confirmar tu cuenta. Ábrelo, inicia sesión y seguimos con tu negocio.</p><a class="btn btn--naranja" href="login.html">Ya confirmé, iniciar sesión</a></div>
+      <div id="reg-exito" hidden><h1>Revisa tu correo</h1><p class="bajada">Te enviamos un enlace a <b id="reg-correo"></b>. Tócalo para activar tu cuenta. Si no lo ves, busca en correo no deseado.</p><a class="btn btn--naranja" href="login.html">Ya confirmé, iniciar sesión</a></div>
     </div></div>
   </main>
   <section class="tarima" aria-hidden="true"><div class="tarima__luz"></div><div class="tel"><div class="tel__pantalla" data-estilo="vitrina"><i class="tel__isla"></i><div class="cab"><span class="cab__logo"></span><b></b></div><div class="lienzo"></div></div></div></section>
 </div>
 <script src="negocios.js?v=2"></script>
 <script src="acceso.js?v=2"></script>
-<script type="module" src="registro.js?v=4"></script>
+<script src="medir.js?v=1"></script>
+<script type="module" src="registro.js?v=5"></script>
 </body>
 </html>

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ContaClub: 7 días gratis para tu negocio</title>
+<meta name="description" content="Tus clientes piden desde su celular y tú ves cuánto ganaste. Prueba ContaClub 7 días gratis, sin tarjeta.">
+<meta name="theme-color" content="#0B3D2E">
+<!-- Página para anuncios: la que debe salir en Google es la portada. -->
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Tus clientes piden solos. Tú ves cuánto ganaste.">
+<meta property="og:description" content="Carta con QR, pedidos y cuentas en un solo lugar. 7 días gratis, sin tarjeta.">
+<meta property="og:image" content="https://contaclub.online/marca/compartir.png">
+<meta property="og:url" content="https://contaclub.online/gratis">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/marca/icono-app.svg" type="image/svg+xml" sizes="any">
+<link rel="icon" href="/marca/icono-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/marca/icono-apple.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@800&family=Host+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="landing.css?v=8">
+<link rel="stylesheet" href="gratis.css?v=1">
+</head>
+<body>
+<main>
+<section class="g-hero">
+  <div class="ancho g-hero__fila">
+    <div class="g-hero__texto">
+      <span class="logo"><svg class="logo__iso" viewBox="0 0 64 64" aria-hidden="true"><path class="iso-c" d="M54 20a10 10 0 0 0-10-10H20a10 10 0 0 0-10 10v24a10 10 0 0 0 10 10h24a10 10 0 0 0 10-10"/><rect class="iso-p" x="25" y="25" width="14" height="14" rx="4"/></svg>ContaClub</span>
+      <h1 id="titulo">Tus clientes piden solos. Tú ves cuánto ganaste.</h1>
+      <p id="bajada">Una carta o catálogo con código QR que recibe pedidos y lleva tus cuentas.</p>
+      <a class="btn btn--naranja g-cta" id="cta" href="registro.html">Probar 7 días gratis</a>
+      <small>Sin tarjeta. Entras a todo desde hoy.</small>
+    </div>
+    <div class="demo g-demo">
+      <div class="tel" id="tel"><div class="tel__pantalla">
+        <i class="tel__isla"></i>
+        <div class="feed" id="feed" tabindex="0" role="region" aria-label="Carta de ejemplo, desliza para ver los productos"></div>
+        <div class="feed__arriba"><span class="feed__logo" id="logo"></span><div class="feed__cats" id="cats"></div></div>
+        <div class="feed__pedido" id="pedido" aria-live="polite"><span></span><strong></strong></div>
+      </div></div>
+      <p class="g-pista">Tócala y deslízala. Así la ve tu cliente.</p>
+    </div>
+  </div>
+</section>
+
+<section class="g-tipos">
+  <div class="ancho">
+    <h2>¿Qué negocio tienes?</h2>
+    <div class="tipos" id="tipos" role="group" aria-label="Cambiar el ejemplo"></div>
+  </div>
+</section>
+
+<section class="g-suena">
+  <div class="ancho">
+    <h2>¿Te suena?</h2>
+    <ul id="suena"></ul>
+    <p>Eso es lo que ContaClub te quita de encima.</p>
+  </div>
+</section>
+
+<section class="g-pasa">
+  <div class="ancho">
+    <h2>Un pedido, de principio a fin.</h2>
+    <ol>
+      <li><h3>Tu cliente escanea y elige</h3><p>Ve fotos, precios y opciones. No descarga nada.</p></li>
+      <li><h3>A ti te llega el pedido</h3><p>Suena en tu celular, con todo lo que pidió.</p><div class="g-ficha" id="f-pedido"></div></li>
+      <li><h3>La venta queda en tus cuentas</h3><p>Sin cuadernos. Abres el panel y ahí está.</p>
+        <div class="g-cuenta"><p><span>Vendiste hoy</span><b>$420.000</b></p><p><span id="f-directo">Gastaste</span><b>– $165.000</b></p><p class="es-queda"><span>Te quedó</span><b>$255.000</b></p></div><small>Cifras de ejemplo.</small></li>
+    </ol>
+  </div>
+</section>
+
+<section class="g-facil">
+  <div class="ancho g-facil__fila">
+    <div><h2>Lo montas tú, desde el celular.</h2>
+      <ol class="g-pasos"><li>Dices qué negocio tienes.</li><li>Subes tus productos, uno por uno o pegando la lista.</li><li>Escoges cómo se ve e imprimes tu código.</li></ol>
+      <a class="btn btn--naranja g-cta" href="registro.html">Empezar ahora</a></div>
+    <div class="tel g-real" aria-hidden="true"><div class="tel__pantalla"><img src="marca/asistente.webp" alt="" loading="lazy" width="804" height="1732"></div></div>
+  </div>
+</section>
+
+<section class="g-precio" id="precio">
+  <div class="ancho">
+    <h2>Primero pruébalo. Después decides.</h2>
+    <p>Un valor fijo al mes. No cobramos comisión por tus ventas.</p>
+    <ul id="planes" hidden></ul>
+    <p class="g-precio__medios">Pagas desde tu banco, a una llave. Cancelas cuando quieras.</p>
+  </div>
+</section>
+
+<section class="g-dudas">
+  <div class="ancho">
+    <h2>Lo que más preguntan</h2>
+    <div class="preguntas">
+      <details><summary>¿Tengo que dar una tarjeta?</summary><p>No. Creas tu cuenta con tu correo y entras. Si al final de los 7 días no sigues, tu carta queda en pausa y no se te cobra nada.</p></details>
+      <details><summary>¿Y si no sé de tecnología?</summary><p>Cada paso tiene un video corto que muestra dónde tocar. Puedes dejarlo a medias y seguir después.</p></details>
+      <details><summary>¿La plata de mis ventas pasa por ustedes?</summary><p>No. Tus clientes te pagan directo a tu llave o en efectivo. Nosotros no tocamos tu dinero.</p></details>
+      <details><summary>¿Mis clientes deben descargar una app?</summary><p>No. Apuntan la cámara al código y la carta abre en su navegador.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="g-cierre" id="cierre">
+  <div class="ancho"><h2>Tu próximo pedido puede llegar por aquí.</h2><a class="btn btn--naranja g-cta" href="registro.html">Probar 7 días gratis</a><small>Sin tarjeta.</small></div>
+</section>
+</main>
+<footer class="pie"><div class="ancho pie__fila"><span>ContaClub, de El Club de la Gente S.A.S. BIC</span><span><a href="https://elclubdelagente.com/Privacidad.html">Política de datos</a><a href="login.html">Ya tengo cuenta</a></span></div></footer>
+<div class="g-barra" id="barra"><a class="btn btn--naranja" href="registro.html">Probar 7 días gratis</a></div>
+<script src="medir.js?v=1"></script>
+<script src="negocios.js?v=2"></script>
+<script src="gratis.js?v=1"></script>
+</body>
+</html>

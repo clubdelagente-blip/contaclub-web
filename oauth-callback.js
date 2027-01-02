@@ -50,6 +50,7 @@ async function continuarConSesion(session) {
       $("#cb-error").hidden = false;
       return;
     }
+    await window.medir?.("CompleteRegistration");
     location.href = "empezar.html";
     return;
   }

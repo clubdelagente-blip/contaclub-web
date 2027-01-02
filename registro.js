@@ -8,13 +8,14 @@
    por esa columna).
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
-import { iniciarConGoogle, botonGoogleHtml } from './google-auth.js';
+import { iniciarConGoogle, botonGoogleHtml, enApp } from './google-auth.js?v=2';
 import { calcularActivoInicial } from './activacion.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 
 const googleWrap = $("#google-btn-wrap");
-if (googleWrap) {
+if (googleWrap && enApp) { googleWrap.hidden = true; $(".o").hidden = true; }
+else if (googleWrap) {
   googleWrap.innerHTML = botonGoogleHtml();
   $("#btn-google")?.addEventListener("click", (e) => iniciarConGoogle(e.currentTarget));
 }
@@ -68,7 +69,11 @@ $("#registro-form")?.addEventListener("submit", async (e) => {
   btn.disabled = true;
   btn.textContent = "Creando cuenta…";
 
-  const { data: signUpData, error: signUpError } = await supabase.auth.signUp({ email, password: pass });
+  const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+    email, password: pass,
+    // Los datos viajan con la cuenta: si confirma el correo en otro navegador, login.js los encuentra igual.
+    options: { data: { contaclub: datos }, emailRedirectTo: `${location.origin}/login.html` },
+  });
   if (signUpError) {
     btn.disabled = false;
     btn.textContent = "Crear mi cuenta";
@@ -87,7 +92,9 @@ $("#registro-form")?.addEventListener("submit", async (e) => {
     // terminar de armar la cuenta apenas confirme e inicie sesión por
     // primera vez (ver login.js).
     try { localStorage.setItem("contaclub_pending_registro", JSON.stringify(datos)); } catch {}
+    await window.medir?.("CompleteRegistration");
     btn.disabled = false;
+    $("#reg-correo").textContent = email;
     $("#registro-wrap").hidden = true;
     $("#reg-exito").hidden = false;
     return;
@@ -103,5 +110,6 @@ $("#registro-form")?.addEventListener("submit", async (e) => {
     return;
   }
   try { localStorage.removeItem("contaclub_plan_id"); } catch {}
+  await window.medir?.("CompleteRegistration");
   location.href = "empezar.html";
 });

@@ -199,8 +199,20 @@ function pintarRiel() {
   const lista = pasos();
   $("#riel").hidden = lista.length < 2;
   $("#riel").innerHTML = lista.map(([id, t]) => `<button type="button" data-ir="${id}" class="${hecho(id) ? "is-hecho" : ""}" aria-label="${t}${hecho(id) ? ", terminado" : ""}" ${id === paso ? 'aria-current="step"' : ""}>${t}</button>`).join("");
+  $("#riel").dataset.va = `Paso ${lista.findIndex(([id]) => id === paso) + 1} de ${lista.length}`;
   $("#salir").textContent = n.carta_tipo_negocio ? "Mi panel" : "Salir";
 }
+// En el celular la vista previa no cabe al lado: se abre completa encima.
+const tarima = $("#tarima"), verTel = $("#ver-tel");
+function verVista(abrir) {
+  if (!movil.matches || tarima.classList.contains("is-abierta") === abrir) return;
+  tarima.classList.toggle("is-abierta", abrir); tarima.setAttribute("aria-hidden", String(!abrir));
+  $(".hoja").inert = abrir; pintarTel(); (abrir ? $("#cerrar-tel") : verTel).focus({ preventScroll: true });
+}
+verTel.onclick = () => verVista(true);
+tarima.addEventListener("click", () => verVista(false));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") verVista(false); });
+movil.addEventListener("change", () => { tarima.classList.remove("is-abierta"); tarima.setAttribute("aria-hidden", "true"); $(".hoja").inert = false; });
 function pintarPie() {
   const p = PANTALLAS[paso];
   seguir.textContent = p.boton?.() ?? "Continuar";
@@ -255,9 +267,6 @@ $("#salir").onclick = async () => {
 };
 // Mientras se escribe en el celular, el ejemplo se encoge para dejar espacio.
 // Vuelve con un respiro, para no mover el botón que se está tocando.
-let tecleo;
-cuerpo.addEventListener("focusin", (e) => { if (movil.matches && e.target.matches("textarea, input:not([type=file]):not([type=radio]):not([type=checkbox]):not([type=color])")) { clearTimeout(tecleo); $("#asis").classList.add("is-tecleando"); } });
-cuerpo.addEventListener("focusout", () => { tecleo = setTimeout(() => $("#asis").classList.remove("is-tecleando"), 300); });
 cuerpo.addEventListener("input", (e) => { if (e.target.matches("[data-plata]")) { const v = numero(e.target.value); e.target.value = v ? v.toLocaleString("es-CO") : ""; } });
 
 const precioPlan = (p) => `${COP(p.mensualidad)} al mes`;
@@ -658,6 +667,8 @@ const PANTALLAS = {
     },
     listo() {
       $$("[name=estilo]", cuerpo).forEach(r => r.onchange = () => { estiloVisto = r.value; pintarTel(); });
+      // En celular, tocar un estilo lo muestra (también si ya estaba elegido).
+      $$(".estilo", cuerpo).forEach(l => l.addEventListener("click", (e) => { if (!e.target.matches("input")) setTimeout(() => verVista(true), 60); }));
       coloresListos();
     },
     async guardar() {
@@ -847,6 +858,7 @@ function pintarTel() {
   document.documentElement.style.setProperty("--neg", color);
   $("#pantalla").dataset.estilo = estilo;
   $("#asis").dataset.escena = paso === "listo" ? "codigo" : paso;
+  verTel.hidden = ["negocio", "pago", "listo"].includes(paso); $("span", verTel).textContent = paso === "cuentas" ? "Ver ejemplo" : `Ver mi ${(t.voz?.carta || "Carta").toLowerCase()}`;
   $("#t-nombre").textContent = nombre || "Tu negocio";
   $("#t-logo").textContent = logo ? "" : (nombre || "T").trim().charAt(0).toUpperCase(); $("#t-logo").style.backgroundImage = logo ? `url("${logo}")` : "";
 
@@ -872,7 +884,7 @@ function pintarTel() {
 }
 // El producto que está al frente muestra su video; los demás, la foto.
 function moverVideo(caja, p, alFrente, estilo) {
-  let v = $("video", caja); const va = !!p.video_url && !quieto.matches && navigator.connection?.saveData !== true && (alFrente || estilo === "vitrina");
+  let v = $("video", caja); const va = !!p.video_url && (!movil.matches || tarima.classList.contains("is-abierta")) && !quieto.matches && navigator.connection?.saveData !== true && (alFrente || estilo === "vitrina");
   if (!va) { v?.remove(); return; }
   if (v && v.dataset.de === p.video_url) return;
   v?.remove(); v = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, autoplay: true, src: p.video_url }); v.dataset.de = p.video_url;

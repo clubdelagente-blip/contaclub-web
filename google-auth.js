@@ -9,6 +9,10 @@
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
 
+// Google bloquea su inicio de sesión dentro del navegador de Facebook,
+// Instagram y TikTok, que es donde abren los anuncios: ahí va solo el correo.
+export const enApp = /FBAN|FBAV|FB_IAB|Instagram|musical_ly|BytedanceWebview|TikTok|Line\//i.test(navigator.userAgent);
+
 export async function iniciarConGoogle(btn) {
   if (btn) { btn.disabled = true; btn.textContent = "Conectando…"; }
   const { error } = await supabase.auth.signInWithOAuth({

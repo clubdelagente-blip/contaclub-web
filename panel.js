@@ -32,12 +32,18 @@ mas.onclick = (e) => { e.stopPropagation(); mas.setAttribute("aria-expanded", na
 document.addEventListener("click", (e) => { if (!e.target.closest("#nav-mas")) cerrarMas(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarMas(); });
 function titular(sub) {
-  const [t, d] = SECCIONES[sub]; $("#panel-titulo").textContent = sub === "inicio" ? saludo() : t; $("#panel-sub").textContent = d;
+  const [t, d] = SECCIONES[sub]; document.body.dataset.sub = sub; delete document.body.dataset.seccion; $("#panel-titulo").textContent = sub === "inicio" ? saludo() : t; $("#panel-sub").textContent = d;
   mas.classList.toggle("is-on", !!$(`[data-contasub="${sub}"]`)?.classList.contains("es-mas"));
 }
 nav.addEventListener("click", (e) => { const b = e.target.closest("[data-contasub]"); if (b) { titular(b.dataset.contasub); scrollTo(0, 0); } });
 const saludo = () => { const h = new Date().getHours(); return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"; };
 titular("inicio");
+// Dentro de un tema de la carta, movil.css deja solo el título del tema.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-carta-ir], [data-carta-volver]"); if (!b) return;
+  if (b.dataset.cartaIr) document.body.dataset.seccion = b.dataset.cartaIr; else delete document.body.dataset.seccion;
+  if (matchMedia("(max-width: 860px)").matches) scrollTo(0, 0);
+});
 $("#ver-guia").onclick = () => { cerrarMas(); abrirVideo(null, tipoVideo); };
 
 function ir(sub, seccion, boton) {

@@ -6,13 +6,14 @@
    de ESTE dominio (contaclub.online), aislada de la del Club.
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
-import { iniciarConGoogle, botonGoogleHtml } from './google-auth.js';
+import { iniciarConGoogle, botonGoogleHtml, enApp } from './google-auth.js?v=2';
 import { calcularActivoInicial } from './activacion.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 
 const googleWrap = $("#google-btn-wrap");
-if (googleWrap) {
+if (googleWrap && enApp) googleWrap.innerHTML = `<p class="pista">Para entrar con Google, abre contaclub.online en Safari o Chrome.</p>`;
+else if (googleWrap) {
   googleWrap.innerHTML = botonGoogleHtml();
   $("#btn-google")?.addEventListener("click", (e) => iniciarConGoogle(e.currentTarget));
 }
@@ -20,10 +21,11 @@ if (googleWrap) {
 // Si venía de un registro que quedó pendiente de confirmar el correo
 // (ver registro.js), termina de crear sus filas de perfiles/aliados acá,
 // en el primer login real -- ahí ya hay sesión y auth.uid() sí existe.
-async function crearFilasNegocioSiHacenFalta(userId) {
+async function crearFilasNegocioSiHacenFalta({ id: userId, user_metadata: meta }) {
   let datos;
   try { datos = JSON.parse(localStorage.getItem("contaclub_pending_registro") || "null"); } catch { datos = null; }
-  if (!datos) return false;
+  datos ||= meta?.contaclub; // confirmó el correo en otro navegador
+  if (!datos?.nombre) return false;
   const { data: yaExiste } = await supabase.from("perfiles").select("id").eq("id", userId).maybeSingle();
   let seCreo = false;
   if (!yaExiste) {
@@ -64,10 +66,22 @@ $("#login-form")?.addEventListener("submit", async (e) => {
     err.hidden = false;
     return;
   }
-  const cuentaRecienCreada = await crearFilasNegocioSiHacenFalta(data.user.id);
+  await entrar(data.user);
+});
+
+async function entrar(user) {
+  const cuentaRecienCreada = await crearFilasNegocioSiHacenFalta(user);
   if (cuentaRecienCreada) { location.href = "empezar.html"; return; }
   // Un admin del Club (mismo auth.users, panel distinto) entra directo al
   // panel de ContaClub en vez del dashboard de negocio -- ese ni le aplica.
-  const { data: perfil } = await supabase.from("perfiles").select("rol").eq("id", data.user.id).maybeSingle();
+  const { data: perfil } = await supabase.from("perfiles").select("rol").eq("id", user.id).maybeSingle();
   location.href = perfil?.rol === "admin" ? "admin.html" : "dashboard.html";
-});
+}
+
+// Vuelta del enlace del correo: entra de una vez, o pide la contraseña si
+// el enlace se abrió en un navegador distinto al del registro.
+if (/access_token=|[?&]code=/.test(location.hash + location.search)) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) await entrar(session.user);
+  else $(".bajada").textContent = "Tu correo quedó confirmado. Entra con tu contraseña.";
+}
