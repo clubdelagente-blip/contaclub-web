@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="app.css?v=12">
   <link rel="stylesheet" href="panel.css?v=7">
   <link rel="stylesheet" href="inicios.css?v=1">
+  <link rel="stylesheet" href="video-guia.css?v=1">
   <link rel="stylesheet" href="tomar-pedido.css?v=1">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
@@ -88,6 +89,7 @@
         <button class="cc-nav-item es-mas" data-contasub="equipo" type="button" style="display:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.800a3.5 3.5 0 0 1 0 6.400M18 14.500a6.5 6.5 0 0 1 3.5 5.5"/></svg><span>Equipo</span></button>
         <button class="cc-nav-item es-mas" data-contasub="costos" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M16.5 6.500H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7"/></svg><span>Costos</span></button>
         <button class="cc-nav-item es-mas" data-contasub="metricas" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Visitas</span></button>
+        <button type="button" class="cc-nav-item es-mas" id="ver-guia"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.500v7l5.500-3.500z"/></svg><span>Cómo se usa</span></button>
         <button type="button" class="cc-nav-item es-mas" id="contaclub-salir"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Salir</span></button>
         <button type="button" class="cc-nav-item" id="nav-mas" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.200"/><circle cx="12" cy="12" r="1.200"/><circle cx="19" cy="12" r="1.200"/></svg><span>Más</span></button>
       </nav>
@@ -298,6 +300,15 @@
             </div>
           </div>
         </div>
+
+        <a class="cc-hub-fila" href="empezar.html#categorias" style="text-decoration:none">
+          <span class="cc-acc__ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
+          <span class="cc-acc__text">
+            <span class="cc-acc__title">Categorías</span>
+            <span class="cc-acc__desc">Las partes de tu carta y en qué orden salen</span>
+          </span>
+          <svg class="cc-acc__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </a>
 
         <button type="button" class="cc-hub-fila" data-carta-ir="catalogo">
           <span class="cc-acc__ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
@@ -655,11 +666,11 @@
   <!-- Reusa 100% de la lógica de Mi Contabilidad de El Club de la Gente,
        cargada cruzado: cero código duplicado. Mismo ?v= que use
        Perfil.html en cada momento. -->
-  <script type="module" src="https://elclubdelagente.com/dashboard.js?v=332"></script>
+  <script type="module" src="https://elclubdelagente.com/dashboard.js?v=333"></script>
   <script type="module" src="aviso-cobro.js?v=3"></script>
   <script type="module" src="recordatorios.js?v=1"></script>
-  <script type="module" src="panel.js?v=7"></script>
-  <script type="module" src="premium.js?v=3"></script>
+  <script type="module" src="panel.js?v=8"></script>
+  <script type="module" src="premium.js?v=4"></script>
 
   <!-- Red de seguridad propia de esta página: dashboard.js bloquea el
        scroll del body mientras hay un modal abierto (bloquearScroll/

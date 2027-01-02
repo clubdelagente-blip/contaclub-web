@@ -10,7 +10,7 @@
    cfg:   { cobra, cobraMesa, whatsapp, debe(mesa) => pesos por cobrar,
             enviar(pedido) => { total }, alTerminar(), cerrar() }
    ============================================================ */
-import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
+import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=3';
 import { variantesDe, elegirVariante, nombreVariante } from 'https://elclubdelagente.com/variantes.js?v=1';
 
 const $ = (s, r) => r.querySelector(s), $$ = (s, r) => [...r.querySelectorAll(s)];

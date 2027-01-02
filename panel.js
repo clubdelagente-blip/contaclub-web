@@ -5,10 +5,11 @@
    pago y "conta:datos" con la cuenta activa. Acá no se consulta ni se guarda
    nada. La configuración guiada vive en empezar.html.
    ============================================================ */
-import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
-import { abrirPedido, refrescarPedido } from './tomar-pedido.js?v=3';
+import { tipoNegocio, extrasDe } from 'https://elclubdelagente.com/negocio-tipos.js?v=3';
+import { abrirVideo, primeraVez } from './video-guia.js?v=1';
+import { abrirPedido, refrescarPedido } from './tomar-pedido.js?v=4';
 import { paraBlanco, mezclar, leerColor } from 'https://elclubdelagente.com/colores.js?v=1';
-import { claseDe, ordenarMenu, vendeSinPedido, datosHoy, bloquesDe } from './inicios.js?v=2';
+import { claseDe, ordenarMenu, vendeSinPedido, datosHoy, bloquesDe } from './inicios.js?v=3';
 
 // dashboard.js abre esta pantalla en "Nuevo pedido" y la pone al día.
 // mesaPedida: la mesa que se tocó en Inicio.
@@ -36,6 +37,7 @@ function titular(sub) {
 nav.addEventListener("click", (e) => { const b = e.target.closest("[data-contasub]"); if (b) { titular(b.dataset.contasub); scrollTo(0, 0); } });
 const saludo = () => { const h = new Date().getHours(); return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"; };
 titular("inicio");
+$("#ver-guia").onclick = () => { cerrarMas(); abrirVideo(); };
 
 function ir(sub, seccion, boton) {
   $(`[data-contasub="${sub}"]`)?.click();
@@ -43,10 +45,13 @@ function ir(sub, seccion, boton) {
   if (boton) $(boton)?.click();
 }
 
+const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.500v13a1 1 0 0 0 1.500.86l10.500-6.500a1 1 0 0 0 0-1.720L9.500 4.640A1 1 0 0 0 8 5.500z"/></svg>';
 const CHULO = ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
 /** Lo que se configura con la cuenta activa: [paso de empezar.html, título, detalle]. */
-const guiaDe = (v, tipo, publica) => [
-  ["productos", `Agrega tus ${v.cosas}`, "Con nombre y precio basta"],
+const guiaDe = (v, tipo, publica, clave) => [
+  ["categorias", "Crea tus categorías", `Las partes de tu ${v.carta === "Servicios" ? "lista" : v.carta.toLowerCase()}`],
+  !["ropa", "tienda"].includes(clave) && ["extras", `Crea tus ${extrasDe(clave).corto}`, "Lo que el cliente le suma a su pedido"],
+  ["productos", `Agrega tus ${v.cosas}`, "Con foto, precio y categoría"],
   publica && ["diseno", v.carta === "Catálogo" ? "Diseña tu catálogo" : "Diseña tu carta", "Estilo y color de tu marca"],
   publica && ["cobros", tipo.mesas ? "Cobros y mesas" : "Cómo te pagan", "Tu llave de Nequi, Bancolombia o Bre‑B"],
   ["cuentas", "Ajusta tus cuentas", "Los gastos que maneja tu negocio"],
@@ -84,7 +89,7 @@ document.addEventListener("conta:espera", ({ detail: { negocio, publica, pruebaH
       <a class="btn ${pagado ? "" : "btn--primario"}" href="empezar.html#pago">${pagado ? "Ver mi pago" : pruebaHasta ? "Elegir mi plan" : "Pagar ahora"}</a></div>
       <ol>${linea.map(([t, c]) => `<li class="${c}"><i>${c === "is-hecho" ? CHULO : ""}</i>${t}</li>`).join("")}</ol></section>
     ${pruebaHasta ? `<section class="ini-caja"><header><h2>Mientras tanto</h2></header><p class="ini-nada">${publica ? `Tu ${v.carta.toLowerCase()} está en pausa: quien escanee el código verá un aviso. ` : ""}Tus ${esc(v.cosas)}, ventas, gastos y clientes siguen guardados.</p></section></div>` : `<section class="ini-caja ini-pasos"><header><div><h2>Lo que sigue al activarse</h2><p>Te guiamos en cada paso. Ve alistando fotos y precios.</p></div></header>
-      <ol>${guiaDe(v, tipo, publica).map(([, t, s], i) => `<li><div><i>${i + 1}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span></div></li>`).join("")}</ol></section></div>`}`;
+      <ol>${guiaDe(v, tipo, publica, negocio.carta_tipo_negocio).map(([, t, s], i) => `<li><div><i>${i + 1}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span></div></li>`).join("")}</ol></section></div>`}`;
   const ver = async () => { if (!document.hidden && await revisar()) { try { sessionStorage.setItem("cc_activada", "1"); } catch {} location.reload(); } };
   setInterval(ver, 15000); document.addEventListener("visibilitychange", ver);
 });
@@ -103,7 +108,7 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
   const mes = iso(hoy).slice(0, 7), ent = suma(d.ingresos.filter(i => String(i.fecha).startsWith(mes))), sal = suma(d.gastos.filter(g => String(g.fecha).startsWith(mes)));
   const visto = (p) => { try { return (JSON.parse(localStorage.getItem("cc_pasos_" + d.negocioId)) || []).includes(p); } catch { return false; } };
   vestir(d.negocio.carta_color);
-  const guia = guiaDe(v, tipo, publica), listos = { productos: d.productos.length > 0, diseno: visto("diseno"), cobros: !!d.negocio.tienda_llave_pago || visto("cobros"), cuentas: visto("cuentas"), listo: visto("fiesta") };
+  const guia = guiaDe(v, tipo, publica, d.negocio.carta_tipo_negocio), con = d.productos.length > 0, listos = { categorias: con || !!d.negocio.carta_categorias_orden?.length || visto("categorias"), extras: !!d.grupos?.length || visto("extras"), productos: con, diseno: visto("diseno"), cobros: !!d.negocio.tienda_llave_pago || visto("cobros"), cuentas: visto("cuentas"), listo: visto("fiesta") };
   const pasos = [...guia.map(([id, t, s]) => [listos[id], t, s, `empezar.html#${id}`]),
     [d.ingresos.length > 0, "Registra tu primera venta", "Queda sola en tus cuentas", ["pedido", null, "#conta-nuevo-pedido-btn"]]];
   // A quien ya viene vendiendo no se le muestra la guía.
@@ -117,6 +122,7 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
   caja.innerHTML = `<div class="ini">
     ${fachada(d.negocio, $("#contaclub-negocio-nombre").textContent)}
     ${guiar ? `<section class="ini-caja ini-pasos"><header><div><h2>${hechos ? "Te falta poco" : "Configura tu negocio"}</h2><p>${hechos ? `Sigue: ${esc(sigue[1].toLowerCase())}.` : "Te llevamos paso a paso. Lo que hagas queda guardado."}</p></div><div class="anillo" style="--p:${hechos / pasos.length * 100}"><b>${hechos}/${pasos.length}</b></div></header>
+      <button type="button" class="ver-video" data-video><span><i>${PLAY}</i></span><b>Aprende a usar ContaClub<small>Te mostramos todo, paso a paso</small></b></button>
       <ol>${pasos.map(([ok, t, s, va], i) => {
         const dentro = `<i>${ok ? CHULO : i + 1}</i><span><b>${esc(t)}</b><small>${esc(s)}</small></span>`;
         return `<li class="${ok ? "is-hecho" : pasos[i] === sigue ? "es-sigue" : ""}">${typeof va === "string" ? `<a href="${va}">${dentro}</a>` : `<button type="button" data-paso="${i}">${dentro}</button>`}</li>`;
@@ -132,6 +138,9 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
   $$("[data-acc]", caja).forEach(b => b.onclick = () => ir(...acciones[b.dataset.acc][2]));
   $$("[data-paso]", caja).forEach(b => b.onclick = () => ir(...pasos[b.dataset.paso][3]));
   $$("[data-mesa]", caja).forEach(b => b.onclick = () => { mesaPedida = b.dataset.mesa; $("#conta-nuevo-pedido-btn").click(); });
+  $$("[data-video]", caja).forEach(b => b.onclick = () => abrirVideo());
+  // La primera vez que se abre el panel, el video sale solo.
+  if (guiar) primeraVez(d.negocioId);
   $$("[data-ver]", caja).forEach(b => b.onclick = () => ir(b.dataset.ver));
   if (ultimaVenta !== null && ultimaVenta === deHoy) caja.classList.add("sin-entrada");
   else { caja.classList.remove("sin-entrada"); contar($("#ini-total"), ultimaVenta || 0, deHoy); }

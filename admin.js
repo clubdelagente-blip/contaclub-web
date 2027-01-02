@@ -12,7 +12,7 @@
    ============================================================ */
 import { supabase, SUPABASE_URL } from 'https://elclubdelagente.com/supabase.js';
 import { comprimirImagen } from 'https://elclubdelagente.com/imagen.js';
-import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
+import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=3';
 
 import { PERIODOS, total, descuento, periodo } from './precios.js?v=1';
 

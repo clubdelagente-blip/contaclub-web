@@ -27,7 +27,7 @@ const ORDEN = {
 };
 /** Ordena el menú. Los cuatro primeros que el plan permita quedan a la vista en el celular. */
 export function ordenarMenu(clase) {
-  const nav = $("#contasub-nav"), salir = $("#contaclub-salir"), b = (k) => $(`[data-contasub="${k}"]`, nav);
+  const nav = $("#contasub-nav"), salir = $("#ver-guia"), b = (k) => $(`[data-contasub="${k}"]`, nav);
   const l = ORDEN[clase].map(b).filter(Boolean), visibles = l.filter(x => x.style.display !== "none");
   if ([...nav.querySelectorAll("[data-contasub]")].some((x, i) => x !== l[i])) { const foco = document.activeElement; l.forEach(x => nav.insertBefore(x, salir)); if (nav.contains(foco)) foco.focus(); }
   l.forEach(x => x.classList.toggle("es-mas", visibles.indexOf(x) > 3));

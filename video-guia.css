@@ -1,0 +1,25 @@
+/* El video que enseña a usar la plataforma (video-guia.js) */
+.vg { --vg-v: var(--verde, #17795A); border: 0; padding: 0; margin: auto; width: min(1120px, calc(100vw - 48px)); max-height: calc(100dvh - 40px); border-radius: 24px; background: #fff; color: #14201B; overflow: hidden; box-shadow: 0 40px 90px -30px rgba(0,0,0,.6); }
+.vg[open] { display: flex; flex-direction: column; animation: vg-entra .5s cubic-bezier(.16,1,.3,1); } .vg::backdrop { background: rgba(8,24,18,.72); } @keyframes vg-entra { from { opacity: 0; transform: translateY(24px); } }
+.vg header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 26px 16px; } .vg h2 { font: 600 25px/1.15 "Host Grotesk", sans-serif; letter-spacing: -.03em; margin: 0; } .vg header p { margin: 5px 0 0; color: #51605A; font-size: 15.5px; }
+.vg button { font: inherit; cursor: pointer; } .vg__x { flex: none; width: 44px; height: 44px; margin: -6px -10px 0 0; border: 0; border-radius: 50%; background: #F1F4F2; display: grid; place-items: center; color: inherit; } .vg__x svg { width: 20px; }
+.vg__cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 292px; gap: 18px; padding: 0 26px; min-height: 0; flex: 1 1 auto; }
+.vg video { display: block; width: 100%; aspect-ratio: 16/9; max-height: calc(100dvh - 220px); border-radius: 14px; background: #0B3D2E; } .vg__mal { padding: 40px 20px; background: #F1F4F2; border-radius: 14px; }
+.vg ol { position: relative; list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: min(440px, calc(100dvh - 220px)); overscroll-behavior: contain; }
+.vg li button { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; width: 100%; min-height: 46px; padding: 8px 12px 8px 8px; border: 0; border-radius: 12px; background: none; text-align: left; font-size: 15px; color: inherit; } .vg li button:hover { background: #F1F4F2; }
+.vg li i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #E6ECE8; font: 600 13px/1 "Host Grotesk", sans-serif; } .vg li i svg { width: 13px; } .vg li small { color: #51605A; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.vg li [aria-current] { background: #EAF3EE; font-weight: 600; } .vg li [aria-current] i { background: var(--vg-v); color: #fff; }
+.vg footer { padding: 16px 26px 22px; display: flex; justify-content: flex-end; } .vg__listo { min-height: 50px; padding: 0 26px; border: 0; border-radius: 13px; background: #FF6A3D; color: #14201B; font-weight: 600; font-size: 16.5px; }
+.vg :focus-visible { outline: 3px solid #FF6A3D; outline-offset: 2px; }
+@media (max-width: 860px) {
+  .vg { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; } .vg header { padding: 16px 18px 12px; } .vg h2 { font-size: 21px; } .vg__x { margin-right: -6px; }
+  .vg__cuerpo { display: flex; flex-direction: column; gap: 10px; padding: 0 18px; } .vg video { width: auto; max-width: 100%; height: min(64dvh, calc((100vw - 36px) * 2)); max-height: none; aspect-ratio: 1/2; margin-inline: auto; flex: none; }
+  .vg ol { max-height: none; flex: 1; min-height: 0; } .vg footer { padding: 10px 18px calc(14px + env(safe-area-inset-bottom)); } .vg__listo { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .vg[open] { animation: none; } }
+
+/* Botones que lo abren */
+.ver-como { display: flex; width: fit-content; align-items: center; gap: 8px; min-height: 42px; margin: -8px 0 20px; padding: 0 16px 0 11px; border: 0; border-radius: 99px; background: #EAF3EE; color: #0B3D2E; font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; } .ver-como svg { width: 20px; color: #17795A; } .ver-como:hover { background: #CFE8DB; }
+.ini .ver-video { display: flex; align-items: center; gap: 16px; width: 100%; margin: 0 0 14px; padding: 12px; border: 0; border-radius: 14px; background: var(--bosque); color: #fff; text-align: left; font: inherit; cursor: pointer; }
+.ver-video > span { flex: none; width: 104px; aspect-ratio: 16/9; border-radius: 9px; display: grid; place-items: center; background: url(video/guia-pc.webp?v=1) center/cover; } .ver-video i { width: 36px; height: 36px; border-radius: 50%; background: #FF6A3D; color: #14201B; display: grid; place-items: center; transition: scale .25s; } .ver-video:hover i { scale: 1.12; } .ver-video i svg { width: 21px; }
+.ver-video b { font-weight: 600; font-size: 17px; line-height: 1.25; } .ini .ver-video small { display: block; color: inherit; margin-top: 3px; font-weight: 400; font-size: 14.5px; opacity: .85; }

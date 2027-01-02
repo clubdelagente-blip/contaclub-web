@@ -5,7 +5,7 @@
    supabase/06_prueba_y_premium.sql, que vuelven a revisar el plan.
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
-import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
+import { tipoNegocio } from 'https://elclubdelagente.com/negocio-tipos.js?v=3';
 import { variantesDe, nombreVariante, acabadas } from 'https://elclubdelagente.com/variantes.js?v=1';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];

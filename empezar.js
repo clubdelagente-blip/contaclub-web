@@ -3,8 +3,9 @@
    · Registro: qué negocio es y su marca. De ahí se pasa al panel, con 7 días
      gratis. La marca se vuelve a abrir desde el panel (#marca).
    · Pago (#pago): elegir plan y pagar, durante la prueba o cuando termina.
-   · Configurar: desde el Inicio del panel se abren los productos, el diseño,
-     los cobros, las cuentas y el código QR.
+   · Configurar: desde el Inicio del panel se abren las categorías, los
+     toppings o adiciones, los productos, el diseño, los cobros, las cuentas y
+     el código QR. Van en ese orden porque cada producto usa los anteriores.
 
    Cada paso se guarda en la base apenas se toca "Continuar", así que se puede
    cerrar y volver después: al entrar se abre el primer paso sin terminar.
@@ -14,10 +15,11 @@
    ============================================================ */
 import { supabase } from 'https://elclubdelagente.com/supabase.js';
 import { comprimirImagen } from 'https://elclubdelagente.com/imagen.js';
-import { TIPOS_NEGOCIO, tipoNegocio, esCostoDirecto } from 'https://elclubdelagente.com/negocio-tipos.js?v=1';
+import { TIPOS_NEGOCIO, tipoNegocio, esCostoDirecto, extrasDe } from 'https://elclubdelagente.com/negocio-tipos.js?v=3';
 import { leerColor, colorDeImagen } from 'https://elclubdelagente.com/colores.js?v=1';
 import { total, cada, periodo, periodosHtml } from './precios.js?v=1';
 import './negocios.js?v=1';
+import { abrirVideo, hayVideo } from './video-guia.js?v=1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -28,6 +30,7 @@ const movil = matchMedia("(max-width: 900px)");
 const quieto = matchMedia("(prefers-reduced-motion: reduce)");
 const ico = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
+  subir: ico('<path d="M12 19V5M6 11l6-6 6 6"/>'), play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.500v13a1 1 0 0 0 1.500.86l10.500-6.500a1 1 0 0 0 0-1.720L9.500 4.640A1 1 0 0 0 8 5.500z"/></svg>',
   camara: ico('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>'),
   chulo: ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), quitar: ico('<path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   recibo: ico('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>'), mas: ico('<path d="M12 5v14M5 12h14"/>'),
@@ -52,6 +55,7 @@ const ESTILOS = {
 const COLORES = ["#164a2c", "#0f766e", "#1d3557", "#4c2a85", "#9d174d", "#B3261E", "#a34a12", "#7a3e12", "#26292b"];
 
 let n = null, plan = null, planes = [], config = {}, estiloListo = false;
+let grupos = [], opciones = [], prodGrupos = []; // toppings, adiciones y a qué producto van
 let productos = [], mesas = [], catGasto = [], catIngreso = [];
 let paso = "pago", archivo = null, cambiandoPlan = false, ocupado = false;
 let borrador = null;              // producto que se está escribiendo, para verlo en vivo
@@ -59,9 +63,17 @@ let tipoVisto = null, nombreVisto = null, logoVisto = null, estiloVisto = null, 
 let modoLista = false, categoriaElegida = "";
 let conGastos = new Set();
 let gastosElegidos = null, ingresosElegidos = null;
+let catsElegidas = null;          // categorías marcadas, antes de guardar
+let extraNuevo = null;            // grupo de toppings que se está armando
+let extrasProducto = null;        // ids de los grupos que lleva el próximo producto
 let cobro = null;                 // lo escrito en el paso de cobros, antes de guardar
 
 const tipo = () => tipoNegocio(tipoVisto || n.carta_tipo_negocio);
+const mayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const extras = () => extrasDe(n.carta_tipo_negocio);
+// En una tienda o en ropa lo que se escoge son tallas y colores, y van en cada producto.
+const usaExtras = () => !["ropa", "tienda"].includes(n.carta_tipo_negocio);
+const categorias = () => [...new Set([...(Array.isArray(n.carta_categorias_orden) ? n.carta_categorias_orden : []).map(c => c?.nombre ?? c), ...productos.map(p => (p.categoria || "").trim())].filter(Boolean))];
 const conCarta = () => probando || !plan || plan.nivel !== 1; // el Básico no trae carta pública
 let momento = "registro";         // registro, editar (solo la marca), pago o configurar
 let probando = false;             // en los 7 días gratis, sin haber pagado
@@ -69,13 +81,13 @@ let meses = 1;                     // cada cuánto quiere pagar
 let debePagar = false;            // en prueba, con la prueba terminada o sin activar
 const diasPrueba = () => Math.round((Date.parse(n.contaclub_prueba_hasta) - Date.parse(new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }))) / 864e5);
 const pasos = () => momento === "registro" ? [["negocio", "Negocio"], ["marca", "Tu marca"]] : momento === "editar" ? [["marca", "Tu marca"]] : momento === "pago" ? [["pago", "Pago"]] : [
-  ["productos", tipo().familia === "servicio" ? "Servicios" : "Productos"],
+  ["categorias", "Categorías"], ...(usaExtras() ? [["extras", mayus(extras().corto)]] : []), ["productos", tipo().familia === "servicio" ? "Servicios" : "Productos"],
   ...(conCarta() ? [["diseno", "Diseño"], ["cobros", "Cobros"]] : []), ["cuentas", "Cuentas"], ["listo", "Listo"],
 ];
 const vistos = () => { try { return JSON.parse(localStorage.getItem("cc_pasos_" + n.id)) || []; } catch { return []; } };
 const marcarVisto = (p) => { try { localStorage.setItem("cc_pasos_" + n.id, JSON.stringify([...new Set([...vistos(), p])])); } catch {} };
 const hecho = (p) => ({
-  pago: () => !debePagar || !!n.contaclub_implementacion_comprobante_url, negocio: () => !!n.carta_tipo_negocio, marca: () => vistos().includes("marca"), productos: () => productos.length > 0,
+  pago: () => !debePagar || !!n.contaclub_implementacion_comprobante_url, negocio: () => !!n.carta_tipo_negocio, marca: () => vistos().includes("marca"), categorias: () => categorias().length > 0 || vistos().includes("categorias"), extras: () => grupos.length > 0 || vistos().includes("extras"), productos: () => productos.length > 0,
   diseno: () => vistos().includes("diseno"), cobros: () => !!n.tienda_llave_pago || vistos().includes("cobros"), cuentas: () => vistos().includes("cuentas"), listo: () => false,
 }[p])();
 
@@ -83,11 +95,11 @@ const hecho = (p) => ({
 async function cargar() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) { location.replace("login.html"); return; }
-  const { data } = await supabase.from("aliados").select("id, nombre, imagen_url, contaclub_plan_id, contaclub_activo, contaclub_implementacion_pagada, contaclub_implementacion_comprobante_url, carta_tipo_negocio, carta_color, carta_portada_url, carta_bienvenida_mensaje, whatsapp, instagram, direccion, tienda_llave_pago, tienda_llave_qr_url, carta_domicilio_activo, carta_domicilio_valor, carta_domicilio_tiempo").eq("user_id", session.user.id).maybeSingle();
+  const { data } = await supabase.from("aliados").select("id, nombre, imagen_url, contaclub_plan_id, contaclub_activo, contaclub_implementacion_pagada, contaclub_implementacion_comprobante_url, carta_tipo_negocio, carta_categorias_orden, carta_color, carta_portada_url, carta_bienvenida_mensaje, whatsapp, instagram, direccion, tienda_llave_pago, tienda_llave_qr_url, carta_domicilio_activo, carta_domicilio_valor, carta_domicilio_tiempo").eq("user_id", session.user.id).maybeSingle();
   if (!data) { location.replace("login.html"); return; }
   n = data;
   const de = (tabla) => supabase.from(tabla).select("*").eq("negocio_id", n.id);
-  const [v, pb, e, pl, cf, pr, me, cg, ci] = await Promise.all([
+  const [v, pb, e, pl, cf, pr, me, cg, ci, gr, op, pg] = await Promise.all([
     // Estas tres columnas salen de migraciones: si faltan, lo demás sigue.
     supabase.from("aliados").select("contaclub_pagado_hasta").eq("id", n.id).maybeSingle(),
     supabase.from("aliados").select("contaclub_prueba_hasta, contaclub_meses").eq("id", n.id).maybeSingle(),
@@ -95,12 +107,14 @@ async function cargar() {
     supabase.from("contaclub_planes").select("*").eq("activo", true).order("orden"),
     supabase.from("contaclub_config").select("*").eq("id", true).maybeSingle(),
     de("negocio_carta_productos").order("orden"), de("negocio_mesas").order("orden"), de("negocio_categorias_gasto"), de("negocio_categorias_ingreso"),
+    de("negocio_carta_grupos_mod").order("orden"), de("negocio_carta_opciones_mod").order("orden"), de("negocio_carta_producto_grupos"),
   ]);
   // Cuenta que ya había pagado y se venció: es una renovación.
   if (n.contaclub_activo === false && n.contaclub_plan_id && v.data?.contaclub_pagado_hasta) { location.replace("pagar-implementacion.html"); return; }
   estiloListo = !e.error && !!e.data; n.carta_estilo = e.data?.carta_estilo || null;
   planes = pl.data || []; config = cf.data || {};
   productos = pr.data || []; mesas = me.data || []; catGasto = cg.data || []; catIngreso = ci.data || [];
+  grupos = gr.data || []; opciones = op.data || []; prodGrupos = pg.data || [];
   plan = planes.find(p => p.id === n.contaclub_plan_id) || null;
   if (!plan && n.contaclub_plan_id) ({ data: plan } = await supabase.from("contaclub_planes").select("*").eq("id", n.contaclub_plan_id).maybeSingle());
 
@@ -168,6 +182,10 @@ function pintar(dir = 1) {
   cuerpo.innerHTML = `<div class="paso">${PANTALLAS[paso].html()}</div>`;
   cuerpo.scrollTop = 0;
   PANTALLAS[paso].listo?.();
+  if (hayVideo(paso)) {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "ver-como", innerHTML: `${I.play}Ver cómo se hace` });
+    b.onclick = () => abrirVideo(paso); $(".bajada", cuerpo)?.after(b);
+  }
   pintarRiel(); pintarPie(); pintarTel();
 }
 function pintarRiel() {
@@ -188,7 +206,7 @@ function pintarPie() {
 function ir(destino) {
   const lista = pasos().map(p => p[0]);
   const dir = lista.indexOf(destino) >= lista.indexOf(paso) ? 1 : -1;
-  borrador = cobro = null; tipoVisto = nombreVisto = logoVisto = estiloVisto = colorVisto = gastosElegidos = ingresosElegidos = null; cambiandoPlan = false;
+  borrador = cobro = catsElegidas = extraNuevo = extrasProducto = null; tipoVisto = nombreVisto = logoVisto = estiloVisto = colorVisto = gastosElegidos = ingresosElegidos = null; cambiandoPlan = false;
   paso = destino; history.replaceState(null, "", "#" + destino);
   pintar(dir);
   const h = $("h1", cuerpo); h.tabIndex = -1; h.style.outline = "none"; h.focus({ preventScroll: true });
@@ -199,7 +217,7 @@ function falla(texto) {
   if (!texto) return;
   const el = Object.assign(document.createElement("p"), { className: "falla", textContent: texto });
   el.setAttribute("role", "alert");
-  ($(".bajada", cuerpo) || $("h1", cuerpo)).after(el);
+  ($(".ver-como", cuerpo) || $(".bajada", cuerpo) || $("h1", cuerpo)).after(el);
   el.scrollIntoView({ block: "center", behavior: quieto.matches ? "auto" : "smooth" });
 }
 function aviso(texto) {
@@ -412,18 +430,112 @@ const PANTALLAS = {
     },
   },
 
+  /* ---------- Categorías: en qué partes se divide la carta ---------- */
+  categorias: {
+    html() {
+      const v = tipo().voz, c = v.carta.toLowerCase(); catsElegidas ||= categorias();
+      return `<h1>¿En qué partes se divide tu ${v.carta === "Servicios" ? "lista" : c}?</h1><p class="bajada">Son las categorías. ${{ comida: "Por ejemplo, los helados van juntos y las bebidas van aparte.", comercio: "Así tus clientes encuentran rápido lo que buscan.", servicio: "Así tus clientes encuentran rápido el servicio que buscan." }[tipo().familia] || "Así tus clientes encuentran rápido lo que buscan."} Toca las que uses.</p>
+      <div class="fichas" role="group" aria-label="Categorías" id="cats"></div><div id="cats-orden"></div>`;
+    },
+    boton: () => catsElegidas?.length ? "Continuar" : "Seguir sin categorías",
+    listo() {
+      const posibles = [...new Set([...tipo().categorias, ...catsElegidas])], conProductos = (c) => productos.some(p => (p.categoria || "").trim() === c);
+      const dibujar = () => {
+        $("#cats").innerHTML = posibles.map(c => `<button type="button" class="ficha" data-c="${esc(c)}" aria-pressed="${catsElegidas.includes(c)}" ${conProductos(c) ? "disabled" : ""}>${esc(c)}</button>`).join("") + `<button type="button" class="ficha ficha--nueva" id="c-nueva">${I.mas.replace("<svg", '<svg width="16"')}Crear otra</button>`;
+        $("#cats-orden").innerHTML = catsElegidas.length > 1 ? `<h2 class="rotulo" style="margin-top:28px">Así salen en tu ${esc(tipo().voz.carta.toLowerCase())}</h2><ol class="orden">${catsElegidas.map((c, i) => `<li><b>${esc(c)}</b><button type="button" data-sube="${i}" aria-label="Subir ${esc(c)}" ${i ? "" : "disabled"}>${I.subir}</button></li>`).join("")}</ol>` : "";
+        $$("[data-c]", cuerpo).forEach(b => b.onclick = () => { const c = b.dataset.c; catsElegidas = catsElegidas.includes(c) ? catsElegidas.filter(x => x !== c) : [...catsElegidas, c]; dibujar(); $$("[data-c]", cuerpo).find(x => x.dataset.c === c)?.focus({ preventScroll: true }); });
+        $$("[data-sube]", cuerpo).forEach(b => b.onclick = () => { const i = Number(b.dataset.sube); [catsElegidas[i - 1], catsElegidas[i]] = [catsElegidas[i], catsElegidas[i - 1]]; dibujar(); });
+        $("#c-nueva").onclick = (e) => nuevaFicha(e.currentTarget, "Nombre de la categoría", (c) => {
+          const igual = posibles.find(x => x.toLowerCase() === c.toLowerCase()) || c;
+          if (!posibles.includes(igual)) posibles.push(igual); if (!catsElegidas.includes(igual)) catsElegidas.push(igual); dibujar();
+        });
+        pintarPie(); pintarTel();
+      };
+      dibujar();
+    },
+    async guardar() {
+      const antes = Array.isArray(n.carta_categorias_orden) ? n.carta_categorias_orden : [];
+      await guardar({ carta_categorias_orden: catsElegidas.length ? catsElegidas.map(nombre => ({ nombre, color: antes.find(c => c?.nombre === nombre)?.color || null })) : null });
+      marcarVisto("categorias");
+    },
+  },
+
+  /* ---------- Toppings, adiciones o extras: lo que se le suma a un producto ---------- */
+  extras: {
+    html() {
+      const x = extras(); if (!grupos.length) extraNuevo ||= this.vacio();
+      return `<h1>¿Qué ${esc(x.corto)} ofreces?</h1><p class="bajada">Es lo que el cliente escoge o le suma a su pedido: ${esc(x.ejemplos.split(". ")[0])}. Se crean una sola vez y sirven para todos tus ${tipo().voz.cosas}.</p>
+      <ul class="ya" id="ya-ext" style="margin:0 0 20px">${grupos.map(g => { const o = opciones.filter(y => y.grupo_id === g.id); return `<li class="sin-foto"><div><b>${esc(g.nombre)}</b><small>${esc(o.map(y => y.nombre).join(", "))}</small></div><span>${g.tipo === "unica" ? "Elige uno" : "Los que quiera"}</span><button type="button" data-quitar="${esc(g.id)}" aria-label="Quitar ${esc(g.nombre)}">${I.quitar}</button></li>`; }).join("")}</ul>
+      ${extraNuevo ? `<label class="campo"><span>Nombre del grupo</span><input id="x-nombre" maxlength="40" autocomplete="off" placeholder="${esc(x.grupo)}" value="${esc(extraNuevo.nombre)}"></label>
+        <span class="rotulo" id="r-cu">¿Cuántos puede escoger el cliente?</span>
+        <div class="modos" role="group" aria-labelledby="r-cu"><button type="button" data-tipo="multiple" aria-pressed="${extraNuevo.tipo !== "unica"}">Los que quiera</button><button type="button" data-tipo="unica" aria-pressed="${extraNuevo.tipo === "unica"}">Solo uno</button></div>
+        <span class="rotulo">Opciones</span><p class="pista">Toca las que tengas o escribe las tuyas. Si no cobras más por una, deja el precio vacío.</p>
+        <div class="fichas" id="x-sug" role="group" aria-label="Sugerencias"></div><div id="x-filas"></div>
+        <button type="button" class="btn btn--linea" id="x-otra">${I.mas}Escribir otra</button>
+        <button type="button" class="btn btn--verde btn--ancho" id="x-guardar" style="margin-top:14px">Guardar ${esc(extraNuevo.nombre || "grupo")}</button>`
+      : `<button type="button" class="btn btn--linea" id="x-nuevo">${I.mas}Crear otro grupo</button>`}`;
+    },
+    boton: () => grupos.length || extraNuevo?.opciones.some(o => o.nombre.trim()) ? "Continuar" : `No uso ${extras().corto}`,
+    vacio(nombre = extras().grupo) { const x = extras(); return { nombre, tipo: nombre && !x.unica || !nombre ? "multiple" : "unica", opciones: [] }; },
+    listo() {
+      $$("[data-quitar]", cuerpo).forEach(b => b.onclick = async () => {
+        const g = grupos.find(y => String(y.id) === b.dataset.quitar);
+        if (!confirm(`¿Quitar "${g.nombre}"? También se quita de los ${tipo().voz.cosas} que lo usen.`)) return;
+        const { error } = await supabase.from("negocio_carta_grupos_mod").delete().eq("id", g.id);
+        if (error) { falla("No pudimos quitarlo. Intenta de nuevo."); return; }
+        grupos = grupos.filter(y => y !== g); opciones = opciones.filter(o => o.grupo_id !== g.id); prodGrupos = prodGrupos.filter(y => y.grupo_id !== g.id); pintar();
+      });
+      const nuevo = $("#x-nuevo"); if (nuevo) nuevo.onclick = () => { extraNuevo = this.vacio(""); pintar(); $("#x-nombre").focus(); };
+      if (!extraNuevo) return;
+      const g = extraNuevo, x = extras(), igual = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+      const vivo = () => { g.pregunta = igual(g.nombre, x.grupo) ? x.pregunta : null; $("#x-guardar").textContent = `Guardar ${g.nombre.trim() || "grupo"}`; pintarPie(); pintarTel(); };
+      const filas = (foco) => {
+        $("#x-sug").innerHTML = igual(g.nombre, x.grupo) ? x.sugeridas.filter(s => !g.opciones.some(o => igual(o.nombre, s))).map(s => `<button type="button" class="ficha ficha--nueva" data-sug="${esc(s)}">${I.mas.replace("<svg", '<svg width="15"')}${esc(s)}</button>`).join("") : "";
+        $("#x-filas").innerHTML = g.opciones.map((o, i) => `<div class="op-fila"><input data-op="${i}" maxlength="50" autocomplete="off" aria-label="Nombre de la opción" placeholder="${esc(x.opcion)}" value="${esc(o.nombre)}"><input data-pr="${i}" data-plata inputmode="numeric" autocomplete="off" aria-label="Precio extra de ${esc(o.nombre || "la opción")}" placeholder="Precio" value="${o.precio ? Number(o.precio).toLocaleString("es-CO") : ""}"><button type="button" data-fuera="${i}" aria-label="Quitar ${esc(o.nombre || "opción")}">${I.quitar}</button></div>`).join("");
+        $$("[data-sug]", cuerpo).forEach(b => b.onclick = () => { g.opciones.push({ nombre: b.dataset.sug, precio: 0 }); filas(); });
+        $$("[data-op]", cuerpo).forEach(e => e.oninput = () => { g.opciones[e.dataset.op].nombre = e.value; vivo(); });
+        $$("[data-pr]", cuerpo).forEach(e => e.oninput = () => { g.opciones[e.dataset.pr].precio = numero(e.value); vivo(); });
+        $$("[data-fuera]", cuerpo).forEach(b => b.onclick = () => { g.opciones.splice(Number(b.dataset.fuera), 1); filas(); });
+        if (foco) $$("[data-op]", cuerpo).at(-1).focus();
+        vivo();
+      };
+      $("#x-nombre").oninput = (e) => { const antes = igual(g.nombre, x.grupo); g.nombre = e.target.value; if (antes !== igual(g.nombre, x.grupo)) filas(); else vivo(); };
+      $$("[data-tipo]", cuerpo).forEach(b => b.onclick = () => { g.tipo = b.dataset.tipo; $$("[data-tipo]", cuerpo).forEach(y => y.setAttribute("aria-pressed", y === b)); vivo(); });
+      $("#x-otra").onclick = () => { g.opciones.push({ nombre: "", precio: 0 }); filas(true); };
+      $("#x-guardar").onclick = (e) => ocupar(e.currentTarget, "Guardando…", async () => { await this.crear(); pintar(); cuerpo.scrollTop = 0; });
+      filas();
+    },
+    async crear() {
+      const g = extraNuevo, lista = g.opciones.filter(o => o.nombre.trim()), nombre = g.nombre.trim();
+      if (!nombre) throw new Error("Escribe el nombre del grupo.");
+      if (!lista.length) throw new Error("Agrega al menos una opción.");
+      const mal = (e) => { console.error(e); throw new Error("No pudimos guardarlo. Intenta de nuevo."); };
+      const { data: creado, error } = await supabase.from("negocio_carta_grupos_mod").insert({ negocio_id: n.id, nombre, tipo: g.tipo, pregunta: g.pregunta || null, orden: grupos.reduce((m, y) => Math.max(m, (y.orden ?? 0) + 1), 0) }).select().single();
+      if (error || !creado) mal(error);
+      const { data, error: e2 } = await supabase.from("negocio_carta_opciones_mod").insert(lista.map((o, i) => ({ negocio_id: n.id, grupo_id: creado.id, nombre: o.nombre.trim(), precio_adicional: o.precio || 0, orden: i }))).select();
+      // Un grupo sin opciones no sirve: se deshace para poder intentar otra vez.
+      if (e2 || !data?.length) { await supabase.from("negocio_carta_grupos_mod").delete().eq("id", creado.id); mal(e2); }
+      grupos.push(creado); opciones.push(...data); extraNuevo = null; aviso(`${nombre}, listo`);
+    },
+    async guardar() { if (extraNuevo?.opciones.some(o => o.nombre.trim())) await this.crear(); marcarVisto("extras"); },
+  },
+
   /* ---------- Productos o servicios ---------- */
   productos: {
     html() {
       const v = tipo().voz, pista = PISTAS[n.carta_tipo_negocio] || PISTAS.otro;
-      const cats = [...new Set([...tipo().categorias, ...productos.map(p => p.categoria).filter(Boolean)])];
+      const cats = categorias().length ? categorias() : [...tipo().categorias], x = extras();
+      // Lo opcional (toppings) va marcado; lo obligatorio (el término de la carne), no: no todo lo lleva.
+      extrasProducto ||= new Set(modoLista ? [] : grupos.filter(g => g.tipo === "multiple").map(g => g.id));
+      const conExtras = grupos.length ? `<span class="rotulo" id="r-ext">${esc(x.titulo)}</span><p class="pista">${modoLista ? "Lo que marques le queda a toda la lista." : `Marca lo que el cliente le puede sumar a este ${v.cosa}.`}</p>
+        <div class="fichas" role="group" aria-labelledby="r-ext" style="margin-bottom:20px">${grupos.map(g => `<button type="button" class="ficha" data-extra="${esc(g.id)}" aria-pressed="${extrasProducto.has(g.id)}">${esc(g.nombre)}</button>`).join("")}</div>` : "";
       if (categoriaElegida && !cats.includes(categoriaElegida)) cats.push(categoriaElegida);
       return `
       <h1>${v.cosa === "servicio" ? "¿Qué servicios ofreces?" : "¿Qué vendes?"}</h1><p class="bajada">Con tres o cuatro basta para empezar. Después agregas los demás.</p>
       <div class="modos" role="group" aria-label="Cómo agregarlos"><button type="button" data-modo="" aria-pressed="${!modoLista}">Uno por uno</button><button type="button" data-modo="1" aria-pressed="${modoLista}">Pegar una lista</button></div>
       ${modoLista ? `
         <label class="campo"><span>Escribe o pega tu lista, un ${v.cosa} por renglón</span><textarea id="lista" rows="7" placeholder="${esc(tipo().categorias[0] || "Categoría")}&#10;${esc(pista[0])} ${pista[1]}"></textarea><small>Pon el precio al final. Un renglón sin precio se toma como categoría.</small></label>
-        <p class="leida" id="leida" aria-live="polite"></p>
+        <p class="leida" id="leida" aria-live="polite"></p>${conExtras}
         <button type="button" class="btn btn--verde btn--ancho" id="agregar">Agregar la lista</button>`
       : `
         <div class="rapido"><label class="foto-prod" id="foto-ver"><input class="oculto" type="file" accept="image/*" id="foto">${I.camara}Foto</label>
@@ -431,14 +543,15 @@ const PANTALLAS = {
           <label class="campo"><span>Precio</span><input id="p-precio" data-plata inputmode="numeric" autocomplete="off" placeholder="${pista[1]}"></label></div></div>
         <label class="campo"><span>Descripción (opcional)</span><input id="p-desc" maxlength="180" autocomplete="off"></label>
         <span class="rotulo" id="r-cat">Categoría</span>
-        <div class="fichas" role="group" aria-labelledby="r-cat" style="margin-bottom:20px">${cats.map(c => `<button type="button" class="ficha" data-cat="${esc(c)}" aria-pressed="${c === categoriaElegida}">${esc(c)}</button>`).join("")}<button type="button" class="ficha ficha--nueva" id="cat-nueva">${cats.length ? "Otra" : "Crear una"}</button></div>
+        <div class="fichas" role="group" aria-labelledby="r-cat" style="margin-bottom:20px">${cats.map(c => `<button type="button" class="ficha" data-cat="${esc(c)}" aria-pressed="${c === categoriaElegida}">${esc(c)}</button>`).join("")}<button type="button" class="ficha ficha--nueva" id="cat-nueva">${cats.length ? "Otra" : "Crear una"}</button></div>${conExtras}
         <button type="button" class="btn btn--verde btn--ancho" id="agregar">Agregar ${v.cosa}</button>`}
       <ul class="ya" id="ya"></ul>`;
     },
     boton: () => productos.length ? "Continuar" : "Agregar después",
     listo() {
       this.foto = null; this.pintarLista();
-      $$("[data-modo]", cuerpo).forEach(b => b.onclick = () => { modoLista = !!b.dataset.modo; borrador = null; pintar(); });
+      $$("[data-modo]", cuerpo).forEach(b => b.onclick = () => { modoLista = !!b.dataset.modo; borrador = extrasProducto = null; pintar(); });
+      $$("[data-extra]", cuerpo).forEach(b => b.onclick = () => { const g = grupos.find(x => String(x.id) === b.dataset.extra).id; extrasProducto.has(g) ? extrasProducto.delete(g) : extrasProducto.add(g); b.setAttribute("aria-pressed", extrasProducto.has(g)); });
       const agregar = $("#agregar");
       if (modoLista) {
         $("#lista").oninput = (e) => {
@@ -489,11 +602,17 @@ const PANTALLAS = {
       }))).select();
       if (error || !data?.length) { console.error(error); throw new Error("No pudimos guardarlo. Intenta de nuevo."); }
       productos.push(...data); borrador = null;
+      const van = data.flatMap(p => [...extrasProducto].map(grupo_id => ({ negocio_id: n.id, producto_id: p.id, grupo_id })));
+      if (van.length) {
+        const { error: mal } = await supabase.from("negocio_carta_producto_grupos").insert(van);
+        if (mal) { console.error(mal); pintar(); throw new Error(`Guardamos ${data.length === 1 ? data[0].nombre : "la lista"}, pero sin ${extras().corto}. Pónselos desde la sección ${tipo().voz.carta} de tu panel.`); }
+        prodGrupos.push(...van);
+      }
       aviso(data.length === 1 ? `${data[0].nombre}, listo` : `${data.length} ${tipo().voz.cosas} listos`);
     },
     pintarLista() {
       const ya = $("#ya");
-      ya.innerHTML = [...productos].reverse().map(p => `<li><i style="${p.imagen_url ? `background-image:url(${esc(p.imagen_url)})` : ""}"></i><div><b>${esc(p.nombre)}</b><small>${esc(p.categoria || "Sin categoría")}</small></div><span>${COP(p.precio)}</span><button type="button" data-quitar="${esc(p.id)}" aria-label="Quitar ${esc(p.nombre)}">${I.quitar}</button></li>`).join("");
+      ya.innerHTML = [...productos].reverse().map(p => `<li><i style="${p.imagen_url ? `background-image:url(${esc(p.imagen_url)})` : ""}"></i><div><b>${esc(p.nombre)}</b><small>${esc([p.categoria || "Sin categoría", ...prodGrupos.filter(x => x.producto_id === p.id).map(x => grupos.find(g => g.id === x.grupo_id)?.nombre).filter(Boolean)].join(", "))}</small></div><span>${COP(p.precio)}</span><button type="button" data-quitar="${esc(p.id)}" aria-label="Quitar ${esc(p.nombre)}">${I.quitar}</button></li>`).join("");
       $$("[data-quitar]", ya).forEach(b => b.onclick = async () => {
         const p = productos.find(x => String(x.id) === b.dataset.quitar);
         if (!confirm(`¿Quitar "${p.nombre}"?`)) return;
@@ -746,6 +865,11 @@ function pintarEscena() {
   } else if (paso === "cobros") {
     const llave = cobro?.llave || "", total = enPantalla().slice(0, 2).reduce((s, p) => s + (Number(p.precio) || 0), 0) || 37000;
     capa("cobros" + llave + !!cobro?.dom, `<div class="hojita" ${escenaCapa.startsWith("cobros") ? 'style="animation:none"' : ""}><h3>Tu pedido</h3><p><span>Total</span><b>${COP(total)}</b></p>${cobro?.dom ? "<p><span>Entrega</span><b>A domicilio</b></p>" : ""}<div class="met"><span class="${llave ? "" : "is-on"}">Efectivo</span>${llave ? '<span class="is-on">Transferencia</span>' : "<span>—</span>"}</div>${llave ? `<div class="llav">Paga a esta llave<b>${esc(llave)}</b></div>` : ""}</div>`);
+  } else if (paso === "categorias" && catsElegidas?.length) {
+    capa("cats" + catsElegidas.join("|"), `<div class="hojita" ${escenaCapa.startsWith("cats") ? 'style="animation:none"' : ""}><h3>Tu ${esc(tipo().voz.carta.toLowerCase())}</h3>${catsElegidas.slice(0, 7).map(c => `<p><b>${esc(c)}</b><span>›</span></p>`).join("")}</div>`);
+  } else if (paso === "extras") {
+    const g = extraNuevo || (grupos.length ? { ...grupos.at(-1), opciones: opciones.filter(o => o.grupo_id === grupos.at(-1).id).map(o => ({ nombre: o.nombre, precio: o.precio_adicional })) } : null), lista = g?.opciones.filter(o => o.nombre.trim()) || [];
+    capa("ext" + JSON.stringify([g?.nombre, g?.tipo, lista]), lista.length ? `<div class="hojita" ${escenaCapa.startsWith("ext[") && $(".hojita") ? 'style="animation:none"' : ""}><h3>${esc(g.pregunta || g.nombre || "Elige")}</h3>${lista.slice(0, 7).map((o, i) => `<p class="op"><span><i class="${g.tipo === "unica" ? "uno" : ""}${i ? "" : " is-on"}"></i>${esc(o.nombre)}</span><b>${Number(o.precio) ? "+" + COP(o.precio) : "Incluido"}</b></p>`).join("")}</div>` : "");
   } else if (paso === "cuentas") {
     const t = tipo(), [d, f] = { comida: [35, 37], comercio: [58, 22], servicio: [45, 30] }[t.familia] || [40, 32], r = 100 - d - f;
     capa("cuentas" + t.familia, `<div class="reparto"><small>Ejemplo: si vendes</small><strong>$1.000.000</strong><ul>

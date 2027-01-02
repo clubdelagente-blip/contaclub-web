@@ -1,0 +1,12 @@
+// Estado de la heladería de ejemplo en cada capítulo
+const {base}=require('./simulador.cjs');const F=f=>'https://contaclub.online/fotos/'+f+'.webp',dia=n=>new Date(Date.now()+n*864e5).toLocaleDateString('en-CA',{timeZone:'America/Bogota'}),hora=m=>new Date(Date.now()-m*6e4).toISOString();
+const CATS=['Helados','Malteadas','Combos','Bebidas'].map(nombre=>({nombre,color:null}));
+const P=[['p1','Cono doble',10000,'Helados','cono','Dos bolas del sabor que quieras'],['p2','Malteada de chocolate',14000,'Malteadas','malteada'],['p5','Brownie con helado',15000,'Helados','brownie'],['p3','Limonada natural',6000,'Bebidas','limonada']].map(([id,nombre,precio,categoria,f,descripcion],i)=>({id,negocio_id:'n',nombre,precio,categoria,imagen_url:F(f),descripcion:descripcion||null,disponible:true,orden:i}));
+const G=[{id:'g1',negocio_id:'n',nombre:'Toppings',tipo:'multiple',pregunta:'¿Qué toppings quieres?',orden:0}],O=[['Chispas de chocolate',0],['Fresas',0],['Arequipe',2000],['Gomitas',0]].map(([nombre,precio_adicional],i)=>({id:'o'+i,negocio_id:'n',grupo_id:'g1',nombre,precio_adicional,orden:i}));
+const M=[1,2,3,4].map(i=>({id:'m'+i,negocio_id:'n',nombre:'Mesa '+i,orden:i}));
+const CG=['Helado e insumos','Frutas y toppings','Vasos y empaques','Nómina','Arriendo','Servicios públicos'].map((nombre,i)=>({id:'cg'+i,negocio_id:'n',nombre})),CI=[{id:'ci',negocio_id:'n',nombre:'Ventas en mostrador'}];
+exports.sem=(nivel,x={})=>{const neg={nombre:'Helados Luna',contaclub_activo:true,contaclub_plan_id:'x',contaclub_pagado_hasta:dia(20),carta_tipo_negocio:'heladeria',carta_color:'#9d174d',carta_aviso_color:'#9d174d',carta_estilo:'carrusel',carta_portada_url:F('heladeria'),carta_bienvenida_mensaje:'Helado artesanal hecho hoy',direccion:'Calle 8 # 6-20, Centro',
+ ...(nivel>1&&{carta_categorias_orden:CATS}),...(nivel>5&&{tienda_llave_pago:'300 123 4567',carta_domicilio_activo:true,carta_domicilio_valor:5000})};
+ const t={negocio_carta_productos:nivel>3?P:[],negocio_carta_grupos_mod:nivel>2?G:[],negocio_carta_opciones_mod:nivel>2?O:[],negocio_carta_producto_grupos:nivel>3?['p1','p2','p5'].map(producto_id=>({negocio_id:'n',producto_id,grupo_id:'g1'})):[],negocio_mesas:nivel>5?M:[],negocio_categorias_gasto:nivel>6?CG:[],negocio_categorias_ingreso:nivel>6?CI:[],negocio_ingresos:[],negocio_gastos:[],negocio_carta_pedidos:[],...x};
+ const b=base(neg,t);b.t.perfiles[0].nombre='Helados Luna';b.t.aliados_publico=[{...b.t.aliados[0]}];return b};
+exports.dia=dia;exports.hora=hora;
