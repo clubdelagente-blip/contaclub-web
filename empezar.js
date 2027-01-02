@@ -66,7 +66,8 @@ let modoLista = false, categoriaElegida = "";
 let conGastos = new Set();
 let gastosElegidos = null, ingresosElegidos = null;
 let catsElegidas = null;          // categorías marcadas, antes de guardar
-let hayVideos = false, hayVariantes = false; // si la base ya tiene esas columnas
+let hayVideos = false, sinVideos = false; // los videos son de Premium; los dos en false si la base no los tiene
+let hayVariantes = false;         // si la base ya tiene esa columna
 let extraNuevo = null;            // grupo de toppings que se está armando
 let extrasProducto = null;        // ids de los grupos que lleva el próximo producto
 let cobro = null;                 // lo escrito en el paso de cobros, antes de guardar
@@ -111,9 +112,9 @@ async function cargar() {
     supabase.from("contaclub_config").select("*").eq("id", true).maybeSingle(),
     de("negocio_carta_productos").order("orden"), de("negocio_mesas").order("orden"), de("negocio_categorias_gasto"), de("negocio_categorias_ingreso"),
     de("negocio_carta_grupos_mod").order("orden"), de("negocio_carta_opciones_mod").order("orden"), de("negocio_carta_producto_grupos"),
-    supabase.from("negocio_carta_productos").select("video_url").limit(1), supabase.from("negocio_carta_productos").select("variantes").limit(1),
+    supabase.rpc("contaclub_videos", { p_negocio: n.id }), supabase.from("negocio_carta_productos").select("variantes").limit(1),
   ]);
-  hayVideos = !vid.error; hayVariantes = !va.error;
+  hayVideos = vid.data === true; sinVideos = vid.data === false; hayVariantes = !va.error;
   // Cuenta que ya había pagado y se venció: es una renovación.
   if (n.contaclub_activo === false && n.contaclub_plan_id && v.data?.contaclub_pagado_hasta) { location.replace("pagar-implementacion.html"); return; }
   estiloListo = !e.error && !!e.data; n.carta_estilo = e.data?.carta_estilo || null;
@@ -259,11 +260,10 @@ cuerpo.addEventListener("focusin", (e) => { if (movil.matches && e.target.matche
 cuerpo.addEventListener("focusout", () => { tecleo = setTimeout(() => $("#asis").classList.remove("is-tecleando"), 300); });
 cuerpo.addEventListener("input", (e) => { if (e.target.matches("[data-plata]")) { const v = numero(e.target.value); e.target.value = v ? v.toLocaleString("es-CO") : ""; } });
 
-const precioPlan = (p) => p.mensualidad != null ? `${COP(p.mensualidad)} al mes` : `${Number((p.porcentaje_volumen * 100).toFixed(2)).toLocaleString("es-CO")}% de tus ventas`;
+const precioPlan = (p) => `${COP(p.mensualidad)} al mes`;
 const resumenPlan = (p) => p.nivel === 1 ? "Cuentas, pedidos en mostrador y clientes frecuentes. No incluye carta con QR."
-  : p.nivel === 3 ? "Todo lo del Pro, más costos, inventario, cierre de caja, usuarios para tu equipo y reporte en Excel."
-  : p.mensualidad != null ? "Todo lo del Básico, más tu carta con código QR y pedidos desde el celular."
-  : `Todo lo del Pro${p.minimo_mensual ? `, con un mínimo de ${COP(p.minimo_mensual)} al mes` : ""}.`;
+  : p.nivel === 3 ? "Todo lo del Pro, más videos en tus productos, costos, inventario, cierre de caja, usuarios para tu equipo y reporte en Excel."
+  : "Todo lo del Básico, más tu carta con código QR y pedidos desde el celular.";
 const fecha = (f) => new Date(f + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long" });
 // Lo que hay que saber antes de pagar: cuánto queda, o que nada se perdió.
 const bajadaPrueba = () => probando && diasPrueba() >= 0 ? `Tu prueba va hasta el ${fecha(n.contaclub_prueba_hasta)}. Si pagas antes, tu mes empieza ese día y no pierdes nada.`
@@ -549,6 +549,7 @@ const PANTALLAS = {
         <div class="rapido"><div><label class="foto-prod" id="foto-ver"><input class="oculto" type="file" accept="image/*" id="foto">${I.camara}Foto</label>${hayVideos ? `<label class="video-prod" id="video-ver"><input class="oculto" type="file" accept="video/*" id="video">${I.play}<span>Video</span></label>` : ""}</div>
           <div><label class="campo"><span>Nombre</span><input id="p-nombre" maxlength="90" autocomplete="off" placeholder="${esc(pista[0])}"></label>
           <label class="campo"><span>Precio</span><input id="p-precio" data-plata inputmode="numeric" autocomplete="off" placeholder="${pista[1]}"></label></div></div>
+        ${sinVideos ? `<p class="leida">Con el plan Premium también puedes poner videos.</p>` : ""}
         <label class="campo"><span>Descripción (opcional)</span><input id="p-desc" maxlength="180" autocomplete="off"></label>
         <span class="rotulo" id="r-cat">Categoría</span>
         <div class="fichas" role="group" aria-labelledby="r-cat" style="margin-bottom:20px">${cats.map(c => `<button type="button" class="ficha" data-cat="${esc(c)}" aria-pressed="${c === categoriaElegida}">${esc(c)}</button>`).join("")}<button type="button" class="ficha ficha--nueva" id="cat-nueva">${cats.length ? "Otra" : "Crear una"}</button></div>${hayVariantes && tipo().familia === "comercio" ? `<label class="si-no"><input type="checkbox" id="p-var"><span><b>Viene en tallas o colores</b><small>El cliente escoge la suya y las unidades se descuentan solas.</small></span></label><div id="p-variantes" hidden></div>` : ""}${conExtras}

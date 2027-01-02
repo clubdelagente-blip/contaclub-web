@@ -77,7 +77,7 @@ async function mostrarPlanes() {
   $("#pi-pago").hidden = true;
   const cont = $("#pi-planes");
   cont.hidden = false;
-  cont.innerHTML = (planes || []).map(p => `<button type="button" class="plan" data-plan="${esc(p.id)}"><b>${esc(p.nombre)}</b><strong>${p.mensualidad != null ? `${COP(p.mensualidad)} al mes` : `${nf.format(Number((p.porcentaje_volumen * 100).toFixed(2)))}% de tus ventas`}</strong>${p.minimo_mensual ? `<small>Mínimo ${COP(p.minimo_mensual)} al mes</small>` : ""}</button>`).join("");
+  cont.innerHTML = (planes || []).map(p => `<button type="button" class="plan" data-plan="${esc(p.id)}"><b>${esc(p.nombre)}</b><strong>${COP(p.mensualidad)} al mes</strong></button>`).join("");
   cont.querySelectorAll("[data-plan]").forEach(b => b.addEventListener("click", async () => {
     b.disabled = true;
     const { data, error } = await supabase.from("aliados").update({ contaclub_plan_id: b.dataset.plan }).eq("id", _negocio.id).select("contaclub_plan_id").maybeSingle();

@@ -22,7 +22,7 @@ export const supabase={from:q,channel:()=>ch,removeChannel(){},rpc:async(n,a={})
 const quien=a.p_token?g('ses').find(x=>x.token==a.p_token):{nombre:'Dueño',rol:'dueno'};const H=c=>{const p=g('negocio_carta_pedidos').filter(p=>p.pagado&&p.pagado_at>=c.abierta_en),q=m=>p.filter(x=>x.metodo_pago==m).reduce((s,x)=>s+x.monto_total,0);return{efectivo:q('efectivo'),transferencia:q('transferencia'),sin_metodo:0,salidas:c.movs.reduce((s,x)=>s+x.monto,0)}};const C=g('cajas').find(c=>!c.cerrada_en);
 if(/^contaclub_(equipo|caja)/.test(n)&&a.p_token&&!quien)return mal('Tu turno terminó. Entra otra vez con tu PIN.');
 if(n=='estilo_carta_publico')r=T.aliados[0].carta_estilo;if(n=='abrir_o_unir_sesion_mesa')r='s'+a.p_mesa_id;
-if(n=='contaclub_carta_activa')r=!T.pausa;
+if(n=='contaclub_carta_activa')r=!T.pausa;if(n=='contaclub_videos'){const A=T.aliados[0],P=(T.contaclub_planes||[]).find(p=>p.id==A.contaclub_plan_id);r=(!A.contaclub_pagado_hasta&&!!A.contaclub_prueba_hasta)||(P?.nivel??2)>=3}
 if(n=='contaclub_equipo_ver')r={codigo:'abc123',personas:g('equipo')};
 if(n=='contaclub_equipo_guardar'){const e=g('equipo').find(x=>x.id==a.p_id);if(e)Object.assign(e,{nombre:a.p_nombre,rol:a.p_rol,activo:a.p_activo,pin:a.p_pin||e.pin});else g('equipo').push({id:id(),nombre:a.p_nombre,rol:a.p_rol,activo:true,pin:a.p_pin,ultimo:null})}
 if(n=='contaclub_equipo_borrar')T.equipo=g('equipo').filter(x=>x.id!=a.p_id);
@@ -52,7 +52,7 @@ async function pagina(b,st,o={}){const ctx=await b.newContext({viewport:o.v||{wi
   if(u.hostname=='unpkg.com'||u.hostname=='cdnjs.cloudflare.com')return r.continue();
   if(/fonts\.g/.test(u.hostname))return r.continue();
   if(u.hostname=='x.supabase.co'){const q=r.request(),t=u.pathname.split('/').pop();if(q.method()=='OPTIONS')return r.fulfill({status:200,headers:{...h,'access-control-allow-methods':'*'}});
-   if(t=='estilo_carta_publico')return r.fulfill({headers:h,json:st.t.aliados[0].carta_estilo});if(t=='contaclub_carta_activa')return r.fulfill({headers:h,json:true});if(t=='abrir_o_unir_sesion_mesa')return r.fulfill({headers:h,json:'sm2'});
+   if(t=='estilo_carta_publico')return r.fulfill({headers:h,json:st.t.aliados[0].carta_estilo});if(t=='contaclub_carta_activa')return r.fulfill({headers:h,json:true});if(t=='contaclub_videos')return r.fulfill({headers:h,json:st.sinVideos?false:true});if(t=='abrir_o_unir_sesion_mesa')return r.fulfill({headers:h,json:'sm2'});
    if(q.method()=='POST')return r.fulfill({status:201,headers:h,json:[]});let d=st.t[t]||[];if((q.headers().accept||'').includes('pgrst.object'))d=d[0]||{};return r.fulfill({headers:h,json:d})}
   const R=u.hostname=='contaclub.online'?C:u.hostname=='elclubdelagente.com'?E:null;if(R&&fs.existsSync(R+u.pathname)&&u.pathname!='/')return r.fulfill({path:R+u.pathname,headers:h});return r.fulfill({status:404,body:''})});
  return pg}

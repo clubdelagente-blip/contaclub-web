@@ -99,10 +99,21 @@ negocio, si lo vio, y cuándo se le abrió el chat de WhatsApp.
 `10_videos.sql`, también en ContaClub y después del 09. Agrega `video_url` a los
 productos y deja que el depósito `contenido` reciba mp4 y webm de hasta 30 MB.
 
-- Sin este SQL todo sigue igual: el botón "Subir video" no aparece.
+- Los videos son del plan Premium y de la prueba gratis: `11_planes_y_videos.sql`.
+  Sin ese SQL el botón "Subir video" no aparece y la carta muestra las fotos.
 - El video se recorta y se comprime en el navegador de quien lo sube
   (`video-subir.js`): máximo 15 segundos, vertical, unos 9 MB como mucho.
 - En la carta solo se descarga el que se está viendo (`carta-video.js`). Si el
   cliente tiene activado el ahorro de datos, ve la foto y un botón para reproducir.
 - Lo que más gasta es la transferencia de Supabase: cada vez que alguien ve un
   video por primera vez se descarga completo.
+
+## Planes y videos
+
+`11_planes_y_videos.sql`, también en ContaClub y después del 10.
+
+- Quita el plan que cobraba por % de ventas. Quien siguiera ahí pasa a Pro. Los
+  cobros viejos se conservan y se marcan como pagados desde Admin.
+- El día de pago se conserva si el negocio paga en los 5 días de gracia.
+- Los videos son de Premium y de la prueba gratis. Al bajar de plan quedan
+  guardados, pero la carta muestra la foto.

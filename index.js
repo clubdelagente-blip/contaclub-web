@@ -28,14 +28,10 @@ function beneficios(texto) {
 const items = (l) => `<ul>${l.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`;
 
 function planHtml(p, recomendado) {
-  const fijo = p.mensualidad != null;
   const para = p.nivel === 1 ? "Para ordenar tus ventas y tus cuentas desde el mostrador."
     : p.nivel === 3 ? "Para el negocio con equipo que necesita controlar todo."
-    : fijo ? "Para que tus clientes pidan solos desde su celular."
-    : "Para pagar según lo que vendes.";
-  const nota = fijo
-    ? meses === 1 ? "Después de tus 7 días gratis. Sin comisión por pedido." : `Pagas ${COP(total(p, meses))} ${cada(meses)}. Ahorras ${COP(p.mensualidad * meses - total(p, meses))}.`
-    : `${p.umbral_facturacion != null ? `De lo que factures sobre ${COP(p.umbral_facturacion)} al mes.` : "De tus ventas por la carta, cada mes."}${p.minimo_mensual ? ` Mínimo ${COP(p.minimo_mensual)} desde tu primer mes completo.` : ""}`;
+    : "Para que tus clientes pidan solos desde su celular.";
+  const nota = meses === 1 ? "Después de tus 7 días gratis. Sin comisión por pedido." : `Pagas ${COP(total(p, meses))} ${cada(meses)}. Ahorras ${COP(p.mensualidad * meses - total(p, meses))}.`;
   const lista = beneficios(p.caracteristicas);
   const resto = lista.slice(A_LA_VISTA);
   return `
@@ -43,7 +39,7 @@ function planHtml(p, recomendado) {
     ${recomendado ? `<span class="plan__sello">Recomendado</span>` : ""}
     <h3>${esc(p.nombre)}</h3>
     <p class="plan__para">${para}</p>
-    <p class="plan__precio">${fijo ? `${COP(total(p, meses) / meses)}<small>al mes</small>` : `${nf.format(p.porcentaje_volumen * 100)}%`}</p>
+    <p class="plan__precio">${COP(total(p, meses) / meses)}<small>al mes</small></p>
     <p class="plan__nota">${nota}</p>
     <button type="button" class="btn ${recomendado ? "btn--naranja" : "btn--linea"}" data-plan="${esc(p.id)}" aria-label="Probar 7 días gratis, plan ${esc(p.nombre)}">Probar 7 días gratis</button>
     ${items(lista.slice(0, A_LA_VISTA))}
