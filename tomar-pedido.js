@@ -26,6 +26,8 @@ const DIBUJOS = [
   [/bebida|jugo|gaseosa|limonada|agua|cafe|\bte\b|malteada|batido|refresco/, svg(["m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8", "M5 8h14", "M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0", "m12 8 1-6h2"])],
   [/postre|helad|torta|pastel|dulce|brownie|galleta/, svg(["M16 13H3", "M16 17H3", "m7.2 7.9-3.388 2.5A2 2 0 0 0 3 12.01V20a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-8.654c0-2-2.44-6.026-6.44-8.026a1 1 0 0 0-1.082.057L10.4 5.6"])],
 ];
+// Para lo que no se come.
+const BOLSA = svg(["M5 8h14l1 11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2L5 8z", "M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.500"]);
 const PLATO = svg(["M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2", "M7 2v20", "M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"]);
 const esFoto = (u) => /^https?:\/\//i.test(u || "");
 
@@ -83,7 +85,7 @@ export function crearPedido(host, cfg) {
     lado.innerHTML = `<header><div><h2>${m ? esc(m.nombre) : d?.mesas.length ? "Mostrador" : venta() ? "Venta" : "Pedido"}</h2>${debe ? `<p>Ya debe ${COP(debe)}</p>` : ""}</div>${n ? `<button type="button" class="pos__link" data-a="vaciar">Vaciar</button>` : ""}<button type="button" class="pos__x pos__baja" data-a="tapar" aria-label="Seguir agregando">${X}</button></header>
       ${n ? `<ul class="pos__lin">${cuenta.map((x, i) => `<li data-c="${x.c}"><div><b>${esc(x.nombre)}</b>${x.det ? `<small>${esc(x.det)}</small>` : ""}<small>${COP(x.precio)}${x.n > 1 ? " c/u" : ""}</small></div><div class="pos__mm"><button type="button" data-menos="${i}" aria-label="Quitar uno de ${esc(x.nombre)}">−</button><output>${x.n}</output><button type="button" data-mas="${i}" aria-label="Agregar uno de ${esc(x.nombre)}">+</button></div><strong>${COP(x.precio * x.n)}</strong></li>`).join("")}</ul>
         <div class="pos__extras">${extra("nota", "Nota", `<label><span>Nota</span><input name="nota" maxlength="200" autocomplete="off" placeholder="${venta() ? "Para regalo" : "Sin cebolla"}" value="${esc(nota)}"></label>`)}${extra("cliente", "Cliente", `<label><span>Nombre del cliente</span><input name="cliente" maxlength="60" autocomplete="off" value="${esc(cliente)}"></label>${cfg.whatsapp ? `<label><span>WhatsApp, para sus sellos</span><input name="wa" type="tel" inputmode="numeric" maxlength="16" autocomplete="off" value="${esc(wa)}"></label>` : ""}`)}</div>`
-      : `<div class="pos__vacia">${PLATO}<p>Toca ${voz().cosa === "servicio" ? "un servicio" : "un producto"} para agregarlo</p></div>`}
+      : `<div class="pos__vacia">${voz().cosa === "servicio" || voz().carta === "Catálogo" ? BOLSA : PLATO}<p>Toca ${voz().cosa === "servicio" ? "un servicio" : "un producto"} para agregarlo</p></div>`}
       <footer><div class="pos__total"><span>Total</span><strong>${COP(total())}</strong></div>${!cfg.cobra || m ? `<button type="button" class="pos__b pos__b--n" data-a="enviar" ${n ? "" : "disabled"}>${m ? `Enviar a ${esc(m.nombre)}` : "Enviar pedido"}</button>${cfg.cobra && cfg.cobraMesa && n ? `<button type="button" class="pos__b" data-a="cobrar">Ya pagó, cobrar</button>` : ""}` : `<button type="button" class="pos__b pos__b--n" data-a="cobrar" ${n ? "" : "disabled"}>Cobrar</button>${n ? `<button type="button" class="pos__b" data-a="enviar">Enviar y cobrar después</button>` : ""}`}</footer>`;
     const u = $(".pos__lin", lado); if (u) u.scrollTop = y;
     const c = campo && $(`[name=${campo}]`, lado); if (c) { c.focus({ preventScroll: true }); c.setSelectionRange(pos, pos); }

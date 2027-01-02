@@ -6,8 +6,8 @@
    nada. La configuración guiada vive en empezar.html.
    ============================================================ */
 import { tipoNegocio, extrasDe } from 'https://elclubdelagente.com/negocio-tipos.js?v=3';
-import { abrirVideo, primeraVez } from './video-guia.js?v=1';
-import { abrirPedido, refrescarPedido } from './tomar-pedido.js?v=4';
+import { abrirVideo, primeraVez } from './video-guia.js?v=2';
+import { abrirPedido, refrescarPedido } from './tomar-pedido.js?v=5';
 import { paraBlanco, mezclar, leerColor } from 'https://elclubdelagente.com/colores.js?v=1';
 import { claseDe, ordenarMenu, vendeSinPedido, datosHoy, bloquesDe } from './inicios.js?v=3';
 
@@ -25,6 +25,7 @@ const suma = (l) => l.reduce((s, x) => s + Number(x.monto || 0), 0);
 const mayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 const SECCIONES = { inicio: ["Inicio", ""], pedido: ["Pedidos", "Lo de hoy, por cobrar y por entregar"], carta: ["Carta", "Lo que ven tus clientes"], balance: ["Cuentas", "Cuánto entra, cuánto sale y cuánto te queda"], fidelizacion: ["Clientes", "Premia a quienes vuelven"], costos: ["Costos", "Cuánto te deja cada venta"], inventario: ["Inventario", "Lo que tienes y lo que se está acabando"], caja: ["Caja", "Cuánto debe haber y cuánto hay"], equipo: ["Equipo", "Cada persona con su propio usuario"], metricas: ["Visitas", "Quién entra a tu carta y cuándo"] };
+let tipoVideo = null; // para abrir la guía de su clase de negocio
 const nav = $("#contasub-nav"), mas = $("#nav-mas");
 function cerrarMas() { nav.classList.remove("is-abierto"); mas.setAttribute("aria-expanded", "false"); }
 mas.onclick = (e) => { e.stopPropagation(); mas.setAttribute("aria-expanded", nav.classList.toggle("is-abierto")); };
@@ -37,7 +38,7 @@ function titular(sub) {
 nav.addEventListener("click", (e) => { const b = e.target.closest("[data-contasub]"); if (b) { titular(b.dataset.contasub); scrollTo(0, 0); } });
 const saludo = () => { const h = new Date().getHours(); return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"; };
 titular("inicio");
-$("#ver-guia").onclick = () => { cerrarMas(); abrirVideo(); };
+$("#ver-guia").onclick = () => { cerrarMas(); abrirVideo(null, tipoVideo); };
 
 function ir(sub, seccion, boton) {
   $(`[data-contasub="${sub}"]`)?.click();
@@ -107,7 +108,7 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
   const deHoy = semana[6].v, ayer = semana[5].v;
   const mes = iso(hoy).slice(0, 7), ent = suma(d.ingresos.filter(i => String(i.fecha).startsWith(mes))), sal = suma(d.gastos.filter(g => String(g.fecha).startsWith(mes)));
   const visto = (p) => { try { return (JSON.parse(localStorage.getItem("cc_pasos_" + d.negocioId)) || []).includes(p); } catch { return false; } };
-  vestir(d.negocio.carta_color);
+  vestir(d.negocio.carta_color); tipoVideo = d.negocio.carta_tipo_negocio;
   const guia = guiaDe(v, tipo, publica, d.negocio.carta_tipo_negocio), con = d.productos.length > 0, listos = { categorias: con || !!d.negocio.carta_categorias_orden?.length || visto("categorias"), extras: !!d.grupos?.length || visto("extras"), productos: con, diseno: visto("diseno"), cobros: !!d.negocio.tienda_llave_pago || visto("cobros"), cuentas: visto("cuentas"), listo: visto("fiesta") };
   const pasos = [...guia.map(([id, t, s]) => [listos[id], t, s, `empezar.html#${id}`]),
     [d.ingresos.length > 0, "Registra tu primera venta", "Queda sola en tus cuentas", ["pedido", null, "#conta-nuevo-pedido-btn"]]];
@@ -138,9 +139,9 @@ document.addEventListener("conta:datos", ({ detail: d }) => {
   $$("[data-acc]", caja).forEach(b => b.onclick = () => ir(...acciones[b.dataset.acc][2]));
   $$("[data-paso]", caja).forEach(b => b.onclick = () => ir(...pasos[b.dataset.paso][3]));
   $$("[data-mesa]", caja).forEach(b => b.onclick = () => { mesaPedida = b.dataset.mesa; $("#conta-nuevo-pedido-btn").click(); });
-  $$("[data-video]", caja).forEach(b => b.onclick = () => abrirVideo());
+  $$("[data-video]", caja).forEach(b => b.onclick = () => abrirVideo(null, d.negocio.carta_tipo_negocio));
   // La primera vez que se abre el panel, el video sale solo.
-  if (guiar) primeraVez(d.negocioId);
+  if (guiar) primeraVez(d.negocioId, d.negocio.carta_tipo_negocio);
   $$("[data-ver]", caja).forEach(b => b.onclick = () => ir(b.dataset.ver));
   if (ultimaVenta !== null && ultimaVenta === deHoy) caja.classList.add("sin-entrada");
   else { caja.classList.remove("sin-entrada"); contar($("#ini-total"), ultimaVenta || 0, deHoy); }

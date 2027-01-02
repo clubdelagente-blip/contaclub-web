@@ -93,3 +93,16 @@ negocio, si lo vio, y cuándo se le abrió el chat de WhatsApp.
 - La barra de vencimiento (`aviso-cobro.js`) sigue saliendo sola, sin esto.
 - El negocio ve el último sin cerrar. Si ya pagó, deja de mostrarse.
 - WhatsApp se anota al abrir el chat; no se sabe si el mensaje se envió.
+
+## Videos en los productos
+
+`10_videos.sql`, también en ContaClub y después del 09. Agrega `video_url` a los
+productos y deja que el depósito `contenido` reciba mp4 y webm de hasta 30 MB.
+
+- Sin este SQL todo sigue igual: el botón "Subir video" no aparece.
+- El video se recorta y se comprime en el navegador de quien lo sube
+  (`video-subir.js`): máximo 15 segundos, vertical, unos 9 MB como mucho.
+- En la carta solo se descarga el que se está viendo (`carta-video.js`). Si el
+  cliente tiene activado el ahorro de datos, ve la foto y un botón para reproducir.
+- Lo que más gasta es la transferencia de Supabase: cada vez que alguien ve un
+  video por primera vez se descarga completo.

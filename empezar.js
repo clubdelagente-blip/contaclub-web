@@ -21,7 +21,7 @@ import { total, cada, periodo, periodosHtml } from './precios.js?v=1';
 import { editarVariantes } from 'https://elclubdelagente.com/variantes.js?v=1';
 import { elegirVideo } from 'https://elclubdelagente.com/video-subir.js?v=1';
 import './negocios.js?v=2';
-import { abrirVideo, hayVideo } from './video-guia.js?v=1';
+import { abrirVideo, hayVideo } from './video-guia.js?v=2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -188,9 +188,9 @@ function pintar(dir = 1) {
   cuerpo.innerHTML = `<div class="paso">${PANTALLAS[paso].html()}</div>`;
   cuerpo.scrollTop = 0;
   PANTALLAS[paso].listo?.();
-  if (hayVideo(paso)) {
+  if (hayVideo(paso, n.carta_tipo_negocio)) {
     const b = Object.assign(document.createElement("button"), { type: "button", className: "ver-como", innerHTML: `${I.play}Ver cómo se hace` });
-    b.onclick = () => abrirVideo(paso); $(".bajada", cuerpo)?.after(b);
+    b.onclick = () => abrirVideo(paso, n.carta_tipo_negocio); $(".bajada", cuerpo)?.after(b);
   }
   pintarRiel(); pintarPie(); pintarTel();
 }
@@ -440,7 +440,7 @@ const PANTALLAS = {
   categorias: {
     html() {
       const v = tipo().voz, c = v.carta.toLowerCase(); catsElegidas ||= categorias();
-      return `<h1>¿En qué partes se divide tu ${v.carta === "Servicios" ? "lista" : c}?</h1><p class="bajada">Son las categorías. ${{ comida: "Por ejemplo, los helados van juntos y las bebidas van aparte.", comercio: "Así tus clientes encuentran rápido lo que buscan.", servicio: "Así tus clientes encuentran rápido el servicio que buscan." }[tipo().familia] || "Así tus clientes encuentran rápido lo que buscan."} Toca las que uses.</p>
+      return `<h1>¿En qué partes se divide tu ${v.carta === "Servicios" ? "lista" : c}?</h1><p class="bajada">Son las categorías. ${{ comida: `Por ejemplo, ${n.carta_tipo_negocio === "heladeria" ? "los helados van juntos" : "los platos van juntos"} y las bebidas van aparte.`, comercio: "Así tus clientes encuentran rápido lo que buscan.", servicio: "Así tus clientes encuentran rápido el servicio que buscan." }[tipo().familia] || "Así tus clientes encuentran rápido lo que buscan."} Toca las que uses.</p>
       <div class="fichas" role="group" aria-label="Categorías" id="cats"></div><div id="cats-orden"></div>`;
     },
     boton: () => catsElegidas?.length ? "Continuar" : "Seguir sin categorías",

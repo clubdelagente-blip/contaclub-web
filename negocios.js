@@ -19,7 +19,7 @@ window.NEGOCIOS = [
     { foto: "helado-rollo", video: "helado-rollo-mudo", nombre: "Rollo de mora", detalle: "Hecho a la plancha frente a ti", precio: 15000, cat: "Rollos" },
     { foto: "cono", nombre: "Cono doble", detalle: "Elige dos sabores", precio: 10000, cat: "Conos" } ] },
   { id: "ropa", boton: "Ropa", nombre: "Tienda Alma", color: "#9A4A32", lugar: "Para recoger", fondo: "ropa", productos: [
-    { foto: "blusa", video: "blusa-mudo", nombre: "Blusa estampada", detalle: "Tallas S, M y L", precio: 79000, cat: "Blusas" },
+    { foto: "blusa", video: "blusa-mudo", nombre: "Blusa de flores", detalle: "Tallas S, M y L", precio: 79000, cat: "Blusas" },
     { foto: "chaqueta", nombre: "Chaqueta bomber", detalle: "Tallas S, M, L y XL", precio: 169000, cat: "Chaquetas" },
     { foto: "morral", nombre: "Morral urbano", detalle: "Espacio para portátil", precio: 145000, cat: "Accesorios" } ] },
   { id: "barberia", boton: "Barbería", nombre: "Barbería 21", color: "#2D5573", lugar: "En el local", fondo: "barberia", productos: [
